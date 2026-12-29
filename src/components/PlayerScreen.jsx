@@ -1477,16 +1477,24 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
     ========================== */
     useEffect(() => {
         if (currentType === 'video' && videoRef.current) {
-            // 3. CAPTURA DE BLOQUEIO DE AUTOPLAY: Pula logo ao invés de congelar caso a TV bloqueie o vídeo
+            // Autoplay is most reliable when the browser sees the video as muted
+            // before play() is requested. The onPlay handler applies the chosen sound state.
             if (isPlaying && !isStopped) {
-                const playPromise = videoRef.current.play();
+                const video = videoRef.current;
+                video.muted = true;
+                const playPromise = video.play();
                 if (playPromise !== undefined) {
                     playPromise.catch(e => {
                         console.warn('Erro ao tocar vídeo ou bloqueio de autoplay:', e);
-                        // Aguarda 5 segundos antes de pular para não sobrecarregar
-                        setTimeout(() => {
-                            next(true);
-                        }, 5000);
+                        // Retry once muted, then let media errors and the stall watchdog report failure.
+                        if (currentItemIdRef.current !== currentItem?.id || !videoRef.current) return;
+                        videoRef.current.muted = true;
+                        const mutedRetry = videoRef.current.play();
+                        if (mutedRetry !== undefined) {
+                            mutedRetry.catch(retryError => {
+                                console.warn('Falha ao iniciar vídeo mesmo mutado:', retryError);
+                            });
+                        }
                     });
                 }
             } else {
@@ -1500,7 +1508,8 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
 
     useEffect(() => {
         if (currentType === 'video' && videoRef.current) {
-            videoRef.current.muted = isMuted;
+            if (isMuted) videoRef.current.muted = true;
+            else if (!videoRef.current.paused) videoRef.current.muted = false;
             videoRef.current.volume = volume / 100;
         } else if (currentType === 'youtube' && ytPlayerRef.current && typeof ytPlayerRef.current.setVolume === 'function') {
             ytPlayerRef.current.setVolume(volume);
