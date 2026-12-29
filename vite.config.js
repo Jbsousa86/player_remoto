@@ -43,13 +43,9 @@ export default defineConfig({
             urlPattern: /^https:\/\/images\.unsplash\.com\/.*/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'images-cache',
-              expiration: {
-                maxEntries: 50,
-                maxAgeSeconds: 60 * 60 * 24 * 30, // 30 Days
-              },
+              cacheName: 'player-media-v1',
               cacheableResponse: {
-                statuses: [0, 200],
+                statuses: [200],
               },
             },
           },
@@ -57,13 +53,9 @@ export default defineConfig({
             urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp|avif|bmp|tiff|ico)(?:\?.*)?$/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'images-cache',
-              expiration: {
-                maxEntries: 100,
-                maxAgeSeconds: 60 * 60 * 24 * 30,
-              },
+              cacheName: 'player-media-v1',
               cacheableResponse: {
-                statuses: [0, 200],
+                statuses: [200],
               },
             },
           },
@@ -71,15 +63,8 @@ export default defineConfig({
             urlPattern: /\.(?:mp4|webm|ogg|ogv|mov|m4v|mkv|avi)(?:\?.*)?$/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'videos-cache',
-              expiration: {
-                maxEntries: 100,
-                maxAgeSeconds: 60 * 60 * 24 * 30,
-              },
-              rangeRequests: true,
-              cacheableResponse: {
-                statuses: [0, 200, 206],
-              },
+              cacheName: 'player-media-v1',
+              cacheableResponse: { statuses: [200] },
             },
           },
         ],

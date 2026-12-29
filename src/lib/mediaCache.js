@@ -1,0 +1,118 @@
+const CACHE_PREFIX = 'player-media-v1:';
+const CACHE_INDEX_PREFIX = 'player-media-index-v1:';
+const MAX_CACHE_BYTES = 2 * 1024 * 1024 * 1024;
+const MAX_PARALLEL_DOWNLOADS = 2;
+
+const isCacheableMedia = (item) =>
+    item && ['image', 'video'].includes(item.type) && typeof item.url === 'string' && /^https?:\/\//i.test(item.url);
+
+// Share the Workbox cache so prefetched media is available to the service worker.
+const cacheNameFor = () => CACHE_PREFIX.slice(0, -1);
+const indexKeyFor = (screenId) => `${CACHE_INDEX_PREFIX}${screenId}`;
+
+const readIndex = (screenId) => {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(indexKeyFor(screenId)) || '{}');
+        return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+        return {};
+    }
+};
+
+const writeIndex = (screenId, index) => localStorage.setItem(indexKeyFor(screenId), JSON.stringify(index));
+
+export const mediaCache = {
+    async syncPlaylist(screenId, playlist, onProgress = () => {}) {
+        if (!screenId || !('caches' in window)) return { supported: false, cached: 0, failed: 0 };
+
+        try {
+            await navigator.storage?.persist?.();
+        } catch {
+            // Persistence is best effort; the player still works with browser-managed storage.
+        }
+
+        const cache = await caches.open(cacheNameFor(screenId));
+        const current = new Map((playlist || []).filter(isCacheableMedia).map(item => [item.url, item]));
+        const index = readIndex(screenId);
+        const existingRequests = await cache.keys();
+        const existingUrls = new Set(existingRequests.map(request => request.url));
+
+        for (const request of existingRequests) {
+            if (!current.has(request.url)) {
+                await cache.delete(request);
+                delete index[request.url];
+            }
+        }
+
+        const pending = [...current.values()].filter(item => !existingUrls.has(item.url));
+        let cursor = 0;
+        let completed = 0;
+        let failed = 0;
+        const errors = [];
+        let cachedBytes = Object.values(index).reduce((total, record) => total + (record.bytes || 0), 0);
+        let reservedBytes = cachedBytes;
+        let byteBudget = MAX_CACHE_BYTES;
+        try {
+            const estimate = await navigator.storage?.estimate?.();
+            if (estimate?.quota && Number.isFinite(estimate.usage)) {
+                byteBudget = Math.min(byteBudget, cachedBytes + Math.max(0, (estimate.quota - estimate.usage) * 0.7));
+            }
+        } catch {
+            // Use the fixed safety limit when the browser does not expose quota estimates.
+        }
+
+        const worker = async () => {
+            while (cursor < pending.length) {
+                const item = pending[cursor++];
+                let reservation = 0;
+                try {
+                    const response = await fetch(item.url, { mode: 'cors', credentials: 'omit' });
+                    if (!response.ok || response.type === 'opaque') throw new Error(`HTTP ${response.status || 'opaque'}`);
+                    const size = Number(response.headers.get('content-length')) || 0;
+                    if (size && reservedBytes + size > byteBudget) throw new Error('Espaço local disponível insuficiente para esta mídia');
+                    reservation = size;
+                    reservedBytes += reservation;
+                    await cache.put(item.url, response);
+                    index[item.url] = { bytes: size, type: item.type, cachedAt: Date.now() };
+                    cachedBytes += size;
+                    completed += 1;
+                } catch (error) {
+                    reservedBytes -= reservation;
+                    failed += 1;
+                    let media = item.url;
+                    try {
+                        const parsedUrl = new URL(item.url);
+                        parsedUrl.search = '';
+                        media = `${parsedUrl.host}${parsedUrl.pathname}`;
+                    } catch {
+                        media = 'URL inválida';
+                    }
+                    errors.push({ media, message: String(error?.message || error).slice(0, 180) });
+                    console.warn('Falha ao armazenar mídia para uso offline:', item.url, error);
+                }
+                onProgress({ completed, failed, total: pending.length, errors: errors.slice(-10) });
+            }
+        };
+
+        await Promise.all(Array.from({ length: Math.min(MAX_PARALLEL_DOWNLOADS, pending.length) }, worker));
+        writeIndex(screenId, index);
+        return { supported: true, cached: completed, failed, total: pending.length, errors: errors.slice(-10) };
+    },
+
+    async clear(screenId) {
+        if (!screenId || !('caches' in window)) return;
+        await Promise.all([cacheNameFor(), 'images-cache', 'videos-cache'].map(name => caches.delete(name)));
+        localStorage.removeItem(indexKeyFor(screenId));
+    },
+
+    async getStatus(screenId) {
+        if (!screenId || !('caches' in window)) return { count: 0, bytes: 0 };
+        const cache = await caches.open(cacheNameFor());
+        const requests = await cache.keys();
+        const index = readIndex(screenId);
+        return {
+            count: requests.length,
+            bytes: requests.reduce((sum, request) => sum + (index[request.url]?.bytes || 0), 0),
+        };
+    },
+};

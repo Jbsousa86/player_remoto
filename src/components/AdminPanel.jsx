@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'; // Certifique-se de que o caminho pa
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
 import { Capacitor } from '@capacitor/core';
-import { LayoutDashboard, LogOut, RefreshCw, Monitor, Loader2, Smartphone, Clock } from 'lucide-react';
+import { LayoutDashboard, LogOut, RefreshCw, Monitor, Loader2, Smartphone, Clock, Database, CheckCircle2, AlertTriangle, HardDrive, Wifi, WifiOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import AdminHeader from './AdminHeader';
 import AddItemForm from './AddItemForm';
@@ -316,7 +316,7 @@ const AdminPanel = ({ isPairing = false }) => {
                 const { data, error } = await supabase.storage
                     .from('medias')
                     .upload(finalFileName, fileToUpload, {
-                        cacheControl: '3600',
+                        cacheControl: '31536000',
                         upsert: false
                     });
 
@@ -397,7 +397,7 @@ const AdminPanel = ({ isPairing = false }) => {
             const { error } = await supabase.storage
                 .from('medias')
                 .upload(fileName, file, {
-                    cacheControl: '3600',
+                    cacheControl: '31536000',
                     upsert: false
                 });
 
@@ -1036,6 +1036,87 @@ const AdminPanel = ({ isPairing = false }) => {
                             handleTransitionChange={handleTransitionChange}
                             isSyncing={isSyncing}
                         />
+
+                        {(() => {
+                            const cache = selectedScreen.mediaCache || {};
+                            const online = isScreenOnline(selectedScreen.lastSeen);
+                            const progressTotal = cache.total || 0;
+                            const progressDone = (cache.completed || 0) + (cache.failed || 0);
+                            const progressPercent = progressTotal ? Math.min(100, Math.round((progressDone / progressTotal) * 100)) : 0;
+                            const stateLabel = {
+                                syncing: 'Sincronizando mídias',
+                                ready: 'Cache atualizado',
+                                partial: 'Cache com falhas',
+                                error: 'Erro ao sincronizar',
+                                unsupported: 'Cache indisponível',
+                            }[cache.state] || 'Aguardando status do player';
+                            const lastSync = cache.lastSyncedAt ? new Date(cache.lastSyncedAt).toLocaleString() : 'Ainda não informado';
+
+                            return (
+                                <section className="bg-white border border-slate-200 rounded-3xl p-6 lg:p-8 mb-8 shadow-sm" aria-label="Saúde do cache de mídia">
+                                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+                                        <div className="flex items-start gap-3">
+                                            <div className="w-11 h-11 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+                                                <Database className="w-5 h-5" />
+                                            </div>
+                                            <div>
+                                                <h2 className="text-lg font-black">Cache de mídia</h2>
+                                                <p className="text-sm text-slate-500 mt-1">Status reportado pelo player desta tela</p>
+                                            </div>
+                                        </div>
+                                        <div className={`inline-flex items-center gap-2 self-start px-3 py-1.5 rounded-full text-xs font-bold ${online ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                                            {online ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+                                            {online ? 'Player conectado' : 'Player sem conexão'}
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6">
+                                        <div className="rounded-2xl bg-slate-50 p-4">
+                                            <div className="text-[10px] uppercase tracking-wider font-bold text-slate-500">Estado</div>
+                                            <div className="flex items-center gap-2 mt-2 font-bold text-sm">
+                                                {cache.state === 'ready' ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : cache.failed ? <AlertTriangle className="w-4 h-4 text-amber-600" /> : <Database className="w-4 h-4 text-slate-400" />}
+                                                {stateLabel}
+                                            </div>
+                                        </div>
+                                        <div className="rounded-2xl bg-slate-50 p-4">
+                                            <div className="text-[10px] uppercase tracking-wider font-bold text-slate-500">Mídias locais</div>
+                                            <div className="mt-2 font-black text-xl">{cache.count ?? '—'}</div>
+                                        </div>
+                                        <div className="rounded-2xl bg-slate-50 p-4">
+                                            <div className="text-[10px] uppercase tracking-wider font-bold text-slate-500">Espaço usado</div>
+                                            <div className="flex items-center gap-2 mt-2 font-black text-xl"><HardDrive className="w-4 h-4 text-slate-400" />{cache.bytes !== undefined ? `${(cache.bytes / (1024 * 1024)).toFixed(1)} MB` : '—'}</div>
+                                        </div>
+                                        <div className="rounded-2xl bg-slate-50 p-4">
+                                            <div className="text-[10px] uppercase tracking-wider font-bold text-slate-500">Último sincronismo</div>
+                                            <div className="flex items-center gap-2 mt-2 font-bold text-xs"><Clock className="w-4 h-4 text-slate-400 shrink-0" />{lastSync}</div>
+                                        </div>
+                                    </div>
+
+                                    {cache.state === 'syncing' && (
+                                        <div className="mt-5">
+                                            <div className="flex justify-between text-xs font-bold text-slate-500 mb-2">
+                                                <span>Download da playlist</span>
+                                                <span>{progressTotal ? `${progressDone} de ${progressTotal}` : 'Preparando'}</span>
+                                            </div>
+                                            <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-orange-500 transition-all" style={{ width: `${progressPercent}%` }} /></div>
+                                        </div>
+                                    )}
+
+                                    {cache.message && <p className="mt-4 text-sm text-red-700 bg-red-50 rounded-xl px-4 py-3">{cache.message}</p>}
+                                    {cache.errors?.length > 0 && (
+                                        <div className="mt-5 border-t border-slate-100 pt-4">
+                                            <h3 className="text-xs font-black uppercase tracking-wider text-amber-700 mb-2">Falhas de download</h3>
+                                            <ul className="space-y-2">
+                                                {cache.errors.slice(0, 5).map((error, index) => (
+                                                    <li key={`${error.media}-${index}`} className="text-xs text-slate-600 break-all"><span className="font-bold">{error.media}:</span> {error.message}</li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+                                    {!cache.state && <p className="mt-4 text-xs text-slate-400">O status aparece quando o player estiver conectado e publicar a primeira sincronização.</p>}
+                                </section>
+                            );
+                        })()}
 
                         <AddItemForm
                             newItem={newItem}

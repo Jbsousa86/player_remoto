@@ -11,12 +11,14 @@ import { useScreenSize } from './lib/useScreenSize';
 import { ScreenSizeProvider } from './lib/ScreenSizeContext';
 import { Maximize, WifiOff } from 'lucide-react';
 import { KeepAwake } from '@capacitor-community/keep-awake';
+import { mediaCache } from './lib/mediaCache';
 
 function PlayerContainer() {
   const screenSize = useScreenSize();
   const [isPaired, setIsPaired] = useState(false);
   const [screenId, setScreenId] = useState('');
   const [playlist, setPlaylist] = useState([]);
+  const [playlistLoaded, setPlaylistLoaded] = useState(false);
   const [orientation, setOrientation] = useState('landscape');
   const [isMuted, setIsMuted] = useState(true);
   const [volume, setVolume] = useState(100);
@@ -31,6 +33,7 @@ function PlayerContainer() {
   const [screenTransition, setScreenTransition] = useState('fade-zoom');
   const [loading, setLoading] = useState(true);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const [mediaCacheStatus, setMediaCacheStatus] = useState({ cached: 0, failed: 0, total: 0 });
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -104,7 +107,10 @@ function PlayerContainer() {
       const backup = localStorage.getItem(`totem_data_backup_${screenId}`);
       if (backup) {
         const data = JSON.parse(backup);
-        if (data.playlist) setPlaylist(data.playlist.filter(item => item.isActive !== false));
+        if (data.playlist) {
+          setPlaylist(data.playlist.filter(item => item.isActive !== false));
+          setPlaylistLoaded(true);
+        }
         if (data.orientation) setOrientation(data.orientation);
         if (data.isMuted !== undefined) setIsMuted(data.isMuted);
         if (data.isPlaying !== undefined) setIsPlaying(data.isPlaying);
@@ -127,6 +133,7 @@ function PlayerContainer() {
       if (data.playlist) {
         const newPlaylist = data.playlist.filter(item => item.isActive !== false);
         setPlaylist(prev => JSON.stringify(prev) === JSON.stringify(newPlaylist) ? prev : newPlaylist);
+        setPlaylistLoaded(true);
       }
 
       // 2. Update Orientation
@@ -212,14 +219,7 @@ function PlayerContainer() {
           if (cmdTime > lastClear) {
             localStorage.setItem('last_clear_cache_time', cmdTime.toString());
             console.log('🧹 Remote CLEAR_CACHE command received!');
-            if (window.caches) {
-              caches.keys().then((names) => {
-                Promise.all(names.map(name => caches.delete(name)))
-                  .then(() => window.location.reload());
-              });
-            } else {
-              window.location.reload();
-            }
+            mediaCache.clear(screenId).finally(() => window.location.reload());
           }
         }
       }
@@ -227,6 +227,46 @@ function PlayerContainer() {
 
     return () => unsubscribe();
   }, [isPaired, screenId]);
+
+  useEffect(() => {
+    if (!isPaired || !screenId || !playlistLoaded) return;
+    let cancelled = false;
+    let lastRemoteProgressAt = 0;
+    const reportStatus = (mediaCache) => {
+      syncService.updateScreen(screenId, { mediaCache }).catch((error) => {
+        console.warn('Não foi possível publicar o status do cache:', error);
+      });
+    };
+
+    reportStatus({ state: 'syncing', startedAt: Date.now() });
+    mediaCache.syncPlaylist(screenId, playlist, (progress) => {
+      if (cancelled) return;
+      setMediaCacheStatus((current) => ({ ...current, ...progress, state: 'syncing' }));
+      if (Date.now() - lastRemoteProgressAt >= 5000) {
+        lastRemoteProgressAt = Date.now();
+        reportStatus({ ...progress, state: 'syncing', updatedAt: Date.now() });
+      }
+    }).then(async (result) => {
+      if (cancelled) return;
+      const status = await mediaCache.getStatus(screenId);
+      const finalStatus = {
+        ...result,
+        ...status,
+        state: result.supported ? (result.failed ? 'partial' : 'ready') : 'unsupported',
+        lastSyncedAt: Date.now(),
+      };
+      setMediaCacheStatus(finalStatus);
+      reportStatus(finalStatus);
+    }).catch((error) => {
+      console.warn('Sincronização do cache de mídia falhou:', error);
+      if (!cancelled) {
+        const failedStatus = { state: 'error', message: String(error?.message || error).slice(0, 180), lastSyncedAt: Date.now() };
+        setMediaCacheStatus(failedStatus);
+        reportStatus(failedStatus);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [isPaired, screenId, playlist, playlistLoaded]);
 
   // Heartbeat Mechanism
   useEffect(() => {
@@ -330,6 +370,12 @@ function PlayerContainer() {
           {!isOnline && (
             <div className="bg-red-600 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-2">
               <WifiOff className="w-3 h-3" /> Offline
+            </div>
+          )}
+          {(mediaCacheStatus.count > 0 || mediaCacheStatus.failed > 0) && (
+            <div className="bg-emerald-700/90 px-3 py-1 rounded-full text-xs font-bold">
+              Offline: {mediaCacheStatus.count} mídias · {Math.round(mediaCacheStatus.bytes / (1024 * 1024))} MB
+              {mediaCacheStatus.failed > 0 ? ` · ${mediaCacheStatus.failed} falhas` : ''}
             </div>
           )}
           <div className="bg-white/10 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-bold text-white/50 uppercase border border-white/5">

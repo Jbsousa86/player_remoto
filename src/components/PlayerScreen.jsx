@@ -1297,33 +1297,6 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
     const videoRef = useRef(null);
     const ytPlayerRef = useRef(null);
 
-    /* =========================
-       PRELOAD (IMAGENS APENAS)
-    ========================== */
-    useEffect(() => {
-        if (!activePlaylist || !window.caches) return;
-
-        const preloadImages = async () => {
-            try {
-                const cache = await caches.open('images-cache');
-                for (const item of activePlaylist) {
-                    if (item.type !== 'image') continue;
-
-                    const cached = await cache.match(item.url);
-                    if (!cached) {
-                        try {
-                            const res = await fetch(item.url, { mode: 'no-cors' });
-                            if (res) await cache.put(item.url, res.clone());
-                        } catch {}
-                    }
-                }
-            } catch {
-                console.warn('Cache API não suportado');
-            }
-        };
-
-        preloadImages();
-    }, [activePlaylist]);
 
     /* =========================
        YOUTUBE HELPERS
