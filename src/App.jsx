@@ -244,6 +244,7 @@ function PlayerContainer() {
     if (!isPaired || !screenId || !playlistLoaded) return;
     let cancelled = false;
     let lastRemoteProgressAt = 0;
+    let latestProgress = null;
     const reportStatus = (mediaCache) => {
       syncService.updateScreen(screenId, { mediaCache }).catch((error) => {
         console.warn('Não foi possível publicar o status do cache:', error);
@@ -252,8 +253,15 @@ function PlayerContainer() {
 
     const alreadyActive = JSON.stringify(playlist) === JSON.stringify(activePlaylistRef.current);
     reportStatus({ state: 'preparing', startedAt: Date.now(), assets: playlist.filter(item => ['image', 'video'].includes(item.type)).length });
+    const progressReporter = setInterval(() => {
+      if (!cancelled && latestProgress && Date.now() - lastRemoteProgressAt >= 9000) {
+        lastRemoteProgressAt = Date.now();
+        reportStatus({ ...latestProgress, state: 'preparing', updatedAt: Date.now() });
+      }
+    }, 10000);
     mediaCache.syncPlaylist(screenId, playlist, (progress) => {
       if (cancelled) return;
+      latestProgress = progress;
       setMediaCacheStatus((current) => ({ ...current, ...progress, state: 'preparing' }));
       if (Date.now() - lastRemoteProgressAt >= 5000) {
         lastRemoteProgressAt = Date.now();
@@ -300,7 +308,10 @@ function PlayerContainer() {
         reportStatus(failedStatus);
       }
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      clearInterval(progressReporter);
+    };
   }, [isPaired, screenId, playlist, playlistLoaded, isOnline]);
 
   // Heartbeat Mechanism

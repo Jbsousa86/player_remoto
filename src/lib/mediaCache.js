@@ -2,6 +2,7 @@ const CACHE_PREFIX = 'player-media-v1:';
 const CACHE_INDEX_PREFIX = 'player-media-index-v1:';
 const MAX_CACHE_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_PARALLEL_DOWNLOADS = 2;
+const MEDIA_DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
 
 const isCacheableMedia = (item) =>
     item && ['image', 'video'].includes(item.type) && typeof item.url === 'string' && /^https?:\/\//i.test(item.url);
@@ -42,6 +43,7 @@ export const mediaCache = {
         let completed = 0;
         let failed = 0;
         const errors = [];
+        const activeDownloads = new Map();
         let cachedBytes = Object.values(index).reduce((total, record) => total + (record.bytes || 0), 0);
         let reservedBytes = cachedBytes;
         let byteBudget = MAX_CACHE_BYTES;
@@ -58,8 +60,24 @@ export const mediaCache = {
             while (cursor < pending.length) {
                 const item = pending[cursor++];
                 let reservation = 0;
+                let timedOut = false;
+                const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                const timeout = setTimeout(() => {
+                    timedOut = true;
+                    controller?.abort();
+                }, MEDIA_DOWNLOAD_TIMEOUT_MS);
+                let media = item.url;
                 try {
-                    const response = await fetch(item.url, { mode: 'cors', credentials: 'omit' });
+                    const parsedUrl = new URL(item.url);
+                    parsedUrl.search = '';
+                    media = `${parsedUrl.host}${parsedUrl.pathname}`;
+                } catch {
+                    media = 'URL inválida';
+                }
+                activeDownloads.set(item.url, media);
+                onProgress({ completed, failed, total: pending.length, active: [...activeDownloads.values()], errors: errors.slice(-10) });
+                try {
+                    const response = await fetch(item.url, { mode: 'cors', credentials: 'omit', ...(controller ? { signal: controller.signal } : {}) });
                     if (!response.ok || response.type === 'opaque') throw new Error(`HTTP ${response.status || 'opaque'}`);
                     const size = Number(response.headers.get('content-length')) || 0;
                     if (size && reservedBytes + size > byteBudget) throw new Error('Espaço local disponível insuficiente para esta mídia');
@@ -72,18 +90,14 @@ export const mediaCache = {
                 } catch (error) {
                     reservedBytes -= reservation;
                     failed += 1;
-                    let media = item.url;
-                    try {
-                        const parsedUrl = new URL(item.url);
-                        parsedUrl.search = '';
-                        media = `${parsedUrl.host}${parsedUrl.pathname}`;
-                    } catch {
-                        media = 'URL inválida';
-                    }
-                    errors.push({ media, message: String(error?.message || error).slice(0, 180) });
+                    const message = timedOut ? 'Tempo limite de 10 minutos excedido' : String(error?.message || error).slice(0, 180);
+                    errors.push({ media, message });
                     console.warn('Falha ao armazenar mídia para uso offline:', item.url, error);
+                } finally {
+                    clearTimeout(timeout);
+                    activeDownloads.delete(item.url);
                 }
-                onProgress({ completed, failed, total: pending.length, errors: errors.slice(-10) });
+                onProgress({ completed, failed, total: pending.length, active: [...activeDownloads.values()], errors: errors.slice(-10) });
             }
         };
 

@@ -1126,6 +1126,8 @@ const AdminPanel = ({ isPairing = false }) => {
                                                 <span>{progressTotal ? `${progressDone} de ${progressTotal}` : cache.state === 'waiting' ? 'Pausado' : 'Preparando'}</span>
                                             </div>
                                             <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full transition-all ${cache.state === 'waiting' ? 'bg-amber-500' : 'bg-orange-500'}`} style={{ width: `${progressPercent}%` }} /></div>
+                                            {cache.active?.length > 0 && <p className="text-[11px] text-slate-500 mt-2 truncate" title={cache.active.join(', ')}>Baixando: {cache.active.map(media => media.split('/').pop()).join(' · ')}</p>}
+                                            {cache.state === 'preparing' && !cache.active?.length && <p className="text-[11px] text-slate-400 mt-2">Conferindo os arquivos armazenados...</p>}
                                         </div>
                                     )}
 
