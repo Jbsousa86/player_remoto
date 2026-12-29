@@ -1116,7 +1116,7 @@ const AdminPanel = ({ isPairing = false }) => {
                                         </div>
                                         <div className="rounded-2xl bg-slate-50 p-4">
                                             <div className="text-[10px] uppercase tracking-wider font-bold text-slate-500">Último sincronismo</div>
-                                            <div className="flex items-center gap-2 mt-2 font-bold text-xs"><Clock className="w-4 h-4 text-slate-400 shrink-0" />{lastSync}</div>
+                                            <div className="flex items-center gap-2 mt-2 font-bold text-xs min-w-0"><Clock className="w-4 h-4 text-slate-400 shrink-0" /><span className="truncate">{lastSync}</span></div>
                                         </div>
                                     </div>
 
@@ -1135,7 +1135,9 @@ const AdminPanel = ({ isPairing = false }) => {
                                         </p>
                                     </div>
 
-                                    {cache.message && <p className="mt-4 text-sm text-red-700 bg-red-50 rounded-xl px-4 py-3">{cache.message}</p>}
+                                    {cache.message && ['error', 'unsupported', 'waiting', 'partial'].includes(cache.state) && (
+                                        <p className="mt-4 text-sm text-red-700 bg-red-50 rounded-xl px-4 py-3">{cache.message}</p>
+                                    )}
                                     {selectedScreen.lastPlaybackError && (
                                         <div className="mt-4 text-xs text-red-800 bg-red-50 border border-red-100 rounded-xl px-4 py-3">
                                             <span className="font-black">Última falha de vídeo:</span> {selectedScreen.lastPlaybackError.media} · código {selectedScreen.lastPlaybackError.code ?? 'indisponível'} · {selectedScreen.lastPlaybackError.message}
