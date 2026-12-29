@@ -795,6 +795,7 @@ const transitionVariants = {
 const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef }) => {
     const bgVideoRef = useRef(null);
     const stallTimerRef = useRef(null);
+    const hasStartedRef = useRef(false);
     const [isBuffering, setIsBuffering] = useState(true);
 
     const clearStallTimer = () => {
@@ -820,17 +821,30 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef
         setIsBuffering(false);
     };
 
-    // Efeito para sincronizar volume e mudo dinamicamente
+    const applyAudioWithFallback = (video) => {
+        if (!video) return;
+        video.volume = volume / 100;
+        video.muted = isMuted;
+        if (!isMuted && !video.paused) {
+            // Se o navegador pausar o vídeo ao desmutar sem gesto do usuário, volta para mudo e continua tocando
+            Promise.resolve(video.play()).catch(() => {
+                video.muted = true;
+                video.play().catch(() => {});
+            });
+        }
+    };
+
+    // Efeito para sincronizar volume e mudo dinamicamente após o início da reprodução
     useEffect(() => {
-        if (videoRef.current) {
-            videoRef.current.muted = isMuted;
-            videoRef.current.volume = volume / 100;
+        if (videoRef.current && hasStartedRef.current) {
+            applyAudioWithFallback(videoRef.current);
         }
     }, [isMuted, volume, videoRef]);
 
     // Cleanup completo do decodificador ao desmontar ou trocar de URL
     useEffect(() => {
         setIsBuffering(true);
+        hasStartedRef.current = false;
         return () => {
             clearStallTimer();
             console.log("🧹 Liberando decodificadores de hardware...");
@@ -872,6 +886,7 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef
                 ref={videoRef}
                 src={url}
                 autoPlay
+                muted
                 defaultMuted={true}
                 playsInline
                 disablePictureInPicture
@@ -883,10 +898,10 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef
                 onWaiting={handleWaiting}
                 onStalled={handleWaiting}
                 onCanPlay={handleCanPlay}
-                onPlaying={handleCanPlay}
-                onPlay={(e) => {
-                    e.target.muted = isMuted;
-                    e.target.volume = volume / 100;
+                onPlaying={(e) => {
+                    handleCanPlay();
+                    hasStartedRef.current = true;
+                    applyAudioWithFallback(e.currentTarget);
                 }}
                 style={{
                     width: '100%',
@@ -1479,14 +1494,21 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
         if (currentType === 'video' && videoRef.current) {
             // 3. CAPTURA DE BLOQUEIO DE AUTOPLAY: Pula logo ao invés de congelar caso a TV bloqueie o vídeo
             if (isPlaying && !isStopped) {
-                const playPromise = videoRef.current.play();
+                const video = videoRef.current;
+                const playPromise = video.play();
                 if (playPromise !== undefined) {
                     playPromise.catch(e => {
-                        console.warn('Erro ao tocar vídeo ou bloqueio de autoplay:', e);
-                        // Aguarda 5 segundos antes de pular para não sobrecarregar
-                        setTimeout(() => {
-                            next(true);
-                        }, 5000);
+                        console.warn('Erro ao tocar vídeo ou bloqueio de autoplay, tentando mutado:', e);
+                        video.muted = true;
+                        const mutedRetry = video.play();
+                        if (mutedRetry !== undefined) {
+                            mutedRetry.catch(() => {
+                                // Aguarda 5 segundos antes de pular para não sobrecarregar
+                                setTimeout(() => {
+                                    next(true);
+                                }, 5000);
+                            });
+                        }
                     });
                 }
             } else {
@@ -1500,7 +1522,6 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
 
     useEffect(() => {
         if (currentType === 'video' && videoRef.current) {
-            videoRef.current.muted = isMuted;
             videoRef.current.volume = volume / 100;
         } else if (currentType === 'youtube' && ytPlayerRef.current && typeof ytPlayerRef.current.setVolume === 'function') {
             ytPlayerRef.current.setVolume(volume);
