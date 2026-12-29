@@ -44,15 +44,18 @@ export const mediaCache = {
         const index = readIndex(screenId);
         const existingRequests = await withTimeout(cache.keys(), CACHE_OPERATION_TIMEOUT_MS, 'O navegador demorou para consultar o cache de mídias');
         const existingUrls = new Set(existingRequests.map(request => request.url));
+        let cachedBytes = Object.values(index).reduce((total, record) => total + (record.bytes || 0), 0);
 
         const pending = [...current.values()].filter(item => !existingUrls.has(item.url));
-        onProgress({ phase: 'downloading', completed: 0, failed: 0, total: pending.length, assets: current.size, active: [], errors: [] });
+        onProgress({
+            phase: 'downloading', completed: 0, failed: 0, total: pending.length, assets: current.size,
+            cachedCount: existingUrls.size, cachedBytes, active: [], errors: [],
+        });
         let cursor = 0;
         let completed = 0;
         let failed = 0;
         const errors = [];
         const activeDownloads = new Map();
-        let cachedBytes = Object.values(index).reduce((total, record) => total + (record.bytes || 0), 0);
         let reservedBytes = cachedBytes;
         let byteBudget = MAX_CACHE_BYTES;
         try {
@@ -83,7 +86,7 @@ export const mediaCache = {
                     media = 'URL inválida';
                 }
                 activeDownloads.set(item.url, media);
-                onProgress({ completed, failed, total: pending.length, active: [...activeDownloads.values()], errors: errors.slice(-10) });
+                onProgress({ completed, failed, total: pending.length, cachedCount: existingUrls.size + completed, cachedBytes, active: [...activeDownloads.values()], errors: errors.slice(-10) });
                 try {
                     const response = await fetch(item.url, { mode: 'cors', credentials: 'omit', ...(controller ? { signal: controller.signal } : {}) });
                     if (!response.ok || response.type === 'opaque') throw new Error(`HTTP ${response.status || 'opaque'}`);
@@ -105,7 +108,7 @@ export const mediaCache = {
                     clearTimeout(timeout);
                     activeDownloads.delete(item.url);
                 }
-                onProgress({ completed, failed, total: pending.length, active: [...activeDownloads.values()], errors: errors.slice(-10) });
+                onProgress({ completed, failed, total: pending.length, cachedCount: existingUrls.size + completed, cachedBytes, active: [...activeDownloads.values()], errors: errors.slice(-10) });
             }
         };
 
@@ -117,9 +120,9 @@ export const mediaCache = {
     async pruneToPlaylist(screenId, playlist) {
         if (!screenId || !('caches' in window)) return;
         const keep = new Set((playlist || []).filter(isCacheableMedia).map(item => item.url));
-        const cache = await caches.open(cacheNameFor());
+        const cache = await withTimeout(caches.open(cacheNameFor()), CACHE_OPERATION_TIMEOUT_MS, 'O navegador demorou para abrir o cache de mídias');
         const index = readIndex(screenId);
-        for (const request of await cache.keys()) {
+        for (const request of await withTimeout(cache.keys(), CACHE_OPERATION_TIMEOUT_MS, 'O navegador demorou para consultar o cache de mídias')) {
             if (!keep.has(request.url)) {
                 await cache.delete(request);
                 delete index[request.url];
@@ -136,8 +139,8 @@ export const mediaCache = {
 
     async getStatus(screenId) {
         if (!screenId || !('caches' in window)) return { count: 0, bytes: 0 };
-        const cache = await caches.open(cacheNameFor());
-        const requests = await cache.keys();
+        const cache = await withTimeout(caches.open(cacheNameFor()), CACHE_OPERATION_TIMEOUT_MS, 'O navegador demorou para abrir o cache de mídias');
+        const requests = await withTimeout(cache.keys(), CACHE_OPERATION_TIMEOUT_MS, 'O navegador demorou para consultar o cache de mídias');
         const index = readIndex(screenId);
         return {
             count: requests.length,

@@ -1077,7 +1077,8 @@ const AdminPanel = ({ isPairing = false }) => {
                                 error: 'Erro ao sincronizar',
                                 unsupported: 'Cache indisponível',
                             }[cache.state] || 'Aguardando status do player';
-                            const lastSync = cache.lastSyncedAt ? new Date(cache.lastSyncedAt).toLocaleString() : 'Ainda não informado';
+                            const lastSyncTime = cache.lastSyncedAt || cache.updatedAt || cache.startedAt;
+                            const lastSync = lastSyncTime ? new Date(lastSyncTime).toLocaleString() : 'Ainda não informado';
 
                             return (
                                 <section className="bg-white border border-slate-200 rounded-3xl p-6 lg:p-8 mb-8 shadow-sm" aria-label="Saúde do cache de mídia">
@@ -1107,11 +1108,11 @@ const AdminPanel = ({ isPairing = false }) => {
                                         </div>
                                         <div className="rounded-2xl bg-slate-50 p-4">
                                             <div className="text-[10px] uppercase tracking-wider font-bold text-slate-500">Mídias locais</div>
-                                            <div className="mt-2 font-black text-xl">{cache.count ?? '—'}</div>
+                                            <div className="mt-2 font-black text-xl">{cache.count ?? cache.cachedCount ?? '—'}</div>
                                         </div>
                                         <div className="rounded-2xl bg-slate-50 p-4">
                                             <div className="text-[10px] uppercase tracking-wider font-bold text-slate-500">Espaço usado</div>
-                                            <div className="flex items-center gap-2 mt-2 font-black text-xl"><HardDrive className="w-4 h-4 text-slate-400" />{cache.bytes !== undefined ? `${(cache.bytes / (1024 * 1024)).toFixed(1)} MB` : '—'}</div>
+                                            <div className="flex items-center gap-2 mt-2 font-black text-xl"><HardDrive className="w-4 h-4 text-slate-400" />{cache.bytes !== undefined || cache.cachedBytes !== undefined ? `${((cache.bytes ?? cache.cachedBytes) / (1024 * 1024)).toFixed(1)} MB` : '—'}</div>
                                         </div>
                                         <div className="rounded-2xl bg-slate-50 p-4">
                                             <div className="text-[10px] uppercase tracking-wider font-bold text-slate-500">Último sincronismo</div>

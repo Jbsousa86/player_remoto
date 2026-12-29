@@ -273,9 +273,10 @@ function PlayerContainer() {
     }, 10000);
     mediaCache.syncPlaylist(screenId, playlist, (progress) => {
       if (cancelled) return;
+      const phaseChanged = latestProgress?.phase !== progress.phase;
       latestProgress = progress;
       setMediaCacheStatus((current) => ({ ...current, ...progress, state: 'preparing' }));
-      if (Date.now() - lastRemoteProgressAt >= 5000) {
+      if (phaseChanged || Date.now() - lastRemoteProgressAt >= 5000) {
         lastRemoteProgressAt = Date.now();
         reportStatus({ ...progress, state: 'preparing', updatedAt: Date.now() });
       }
