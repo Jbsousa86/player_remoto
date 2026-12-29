@@ -872,6 +872,7 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef
                 ref={videoRef}
                 src={url}
                 autoPlay
+                muted={true}
                 defaultMuted={true}
                 playsInline
                 disablePictureInPicture
@@ -883,10 +884,10 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef
                 onWaiting={handleWaiting}
                 onStalled={handleWaiting}
                 onCanPlay={handleCanPlay}
-                onPlaying={handleCanPlay}
-                onPlay={(e) => {
-                    e.target.muted = isMuted;
-                    e.target.volume = volume / 100;
+                onPlaying={(e) => {
+                    handleCanPlay();
+                    e.currentTarget.muted = isMuted;
+                    e.currentTarget.volume = volume / 100;
                 }}
                 style={{
                     width: '100%',
