@@ -1319,7 +1319,7 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
                     if (repeatCount > 0) {
                         const adId = item.id || item.url;
                         const windowKey = `${currentDay}_${startTime}_${endTime}`;
-                        const currentPlayingId = playlistRef.current?.[currentIndexRef.current]?.id || playlistRef.current?.[currentIndexRef.current]?.url;
+                        const currentPlayingId = currentItemIdRef.current;
                         const state = adPlaysRef.current[adId];
                         if (state && state.windowKey === windowKey && state.count >= repeatCount && adId !== currentPlayingId) {
                             return false;
@@ -1349,7 +1349,7 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
             let adToTriggerId = newlyScheduledAdId;
             if (!adToTriggerId) {
                 const nowMs = Date.now();
-                const currentPlayingId = playlistRef.current?.[currentIndexRef.current]?.id || playlistRef.current?.[currentIndexRef.current]?.url;
+                const currentPlayingId = currentItemIdRef.current;
                 for (const ad of playable) {
                     if (!ad.isAdvertisement) continue;
                     const repeatCount = Number(ad.adSchedule?.repeatCount) || 0;
