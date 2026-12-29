@@ -88,9 +88,22 @@ const DynamicTicker = ({ ticker, weatherLocation, queueEnabled = false, queueSta
             // Busca notícias locais de Ananás para o letreiro
             try {
                 const targetUrl = 'https://www.ananas.to.gov.br/';
-                // Tentando usar um proxy CORS alternativo (corsproxy.io ou similar)
-                const res = await fetch(`https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`);
-                const html = await res.text();
+                const proxies = [
+                    `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`,
+                    `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`
+                ];
+                let html = '';
+                for (const proxyUrl of proxies) {
+                    try {
+                        const res = await fetch(proxyUrl);
+                        if (res.ok) {
+                            html = await res.text();
+                            if (html && html.includes('blog/artigo')) break;
+                        }
+                    } catch {
+                        // tenta o próximo proxy
+                    }
+                }
                 const newsTitles = [];
                 const cardRegex = /<a href="([^"]*\/blog\/artigo\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
                 let match;
