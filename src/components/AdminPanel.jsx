@@ -11,6 +11,22 @@ import AddItemForm from './AddItemForm';
 import PlaylistGrid from './PlaylistGrid';
 import ScreenList from './ScreenList';
 
+const getAdvertisementLabel = (item) => {
+    if (item.adName?.trim()) return item.adName.trim();
+    try {
+        const filename = decodeURIComponent(new URL(item.url).pathname.split('/').pop() || '');
+        const readableName = filename
+            .replace(/^\d{10,}_/, '')
+            .replace(/\.[^.]+$/, '')
+            .replace(/[_-]+/g, ' ')
+            .trim();
+        if (readableName) return readableName;
+    } catch {
+        // Use the media type when the URL is not a valid absolute URL.
+    }
+    return item.type === 'video' ? 'Vídeo sem nome' : 'Imagem sem nome';
+};
+
 const AdminPanel = ({ isPairing = false }) => {
     const [screens, setScreens] = useState([]);
     const [selectedScreen, setSelectedScreen] = useState(null);
@@ -1530,10 +1546,11 @@ const AdminPanel = ({ isPairing = false }) => {
                                     const schedule = item.adSchedule || { startTime: '', endTime: '', days: [0, 1, 2, 3, 4, 5, 6] };
                                     const days = schedule.days || [0, 1, 2, 3, 4, 5, 6];
                                     const weekDays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+                                    const readableName = getAdvertisementLabel(item);
                                     return (
                                         <div key={item.id} className="border border-slate-200 rounded-2xl p-4">
-                                            <div className="flex flex-col md:flex-row md:items-center gap-4">
-                                                <label className="flex items-center gap-3 min-w-0 md:w-64 cursor-pointer">
+                                            <div className="flex flex-col xl:flex-row xl:items-center gap-4">
+                                                <div className="flex items-center gap-3 min-w-0 xl:w-80">
                                                     <input
                                                         type="checkbox"
                                                         checked={item.isAdvertisement === true}
@@ -1543,8 +1560,41 @@ const AdminPanel = ({ isPairing = false }) => {
                                                         }).catch(() => alert('Erro ao salvar o anúncio.'))}
                                                         className="w-4 h-4 accent-orange-500 shrink-0"
                                                     />
-                                                    <span className="text-sm font-bold truncate" title={item.url}>{item.type === 'video' ? '🎬' : '🖼️'} {item.url}</span>
-                                                </label>
+                                                    <div className="w-16 h-16 bg-slate-100 rounded-xl overflow-hidden shrink-0 relative">
+                                                        {item.type === 'image' ? (
+                                                            <img src={item.url} alt={`Prévia de ${readableName}`} className="w-full h-full object-cover" loading="lazy" />
+                                                        ) : (
+                                                            <video
+                                                                src={item.url}
+                                                                muted
+                                                                playsInline
+                                                                preload="metadata"
+                                                                onLoadedMetadata={(event) => {
+                                                                    const video = event.currentTarget;
+                                                                    if (Number.isFinite(video.duration) && video.duration > 0) video.currentTime = Math.min(0.25, video.duration / 2);
+                                                                }}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                        )}
+                                                        {item.type === 'video' && <span className="absolute bottom-1 right-1 bg-black/75 text-white rounded px-1 text-[9px]">▶</span>}
+                                                    </div>
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="text-sm font-bold truncate" title={readableName}>{readableName}</p>
+                                                        <p className="text-[10px] text-slate-500 truncate" title={item.url}>{new URL(item.url, window.location.origin).host}</p>
+                                                        <input
+                                                            key={`${item.id}-${item.adName || ''}`}
+                                                            type="text"
+                                                            defaultValue={item.adName || ''}
+                                                            placeholder="Nome para identificar"
+                                                            aria-label={`Nome do anúncio ${readableName}`}
+                                                            onBlur={(event) => {
+                                                                const adName = event.target.value.trim();
+                                                                if (adName !== (item.adName || '')) updateItem(item.id, { adName }).catch(() => alert('Erro ao salvar o nome do anúncio.'));
+                                                            }}
+                                                            className="w-full mt-1 bg-white border border-slate-200 rounded-lg px-2 py-1 text-[10px] outline-none focus:border-orange-500"
+                                                        />
+                                                    </div>
+                                                </div>
                                                 {item.isAdvertisement && (
                                                     <>
                                                         <div className="flex items-center gap-3">
