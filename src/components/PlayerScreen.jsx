@@ -794,6 +794,31 @@ const transitionVariants = {
 
 const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef }) => {
     const bgVideoRef = useRef(null);
+    const stallTimerRef = useRef(null);
+    const [isBuffering, setIsBuffering] = useState(true);
+
+    const clearStallTimer = () => {
+        if (stallTimerRef.current) clearTimeout(stallTimerRef.current);
+        stallTimerRef.current = null;
+    };
+
+    const handleWaiting = (event) => {
+        setIsBuffering(true);
+        if (stallTimerRef.current) return;
+        const video = event.currentTarget;
+        const startTime = video.currentTime;
+        stallTimerRef.current = setTimeout(() => {
+            stallTimerRef.current = null;
+            if (video.readyState < 2 || (!video.paused && Math.abs(video.currentTime - startTime) < 0.1)) {
+                onError?.({ currentTarget: video, type: 'stalled' });
+            }
+        }, 20000);
+    };
+
+    const handleCanPlay = () => {
+        clearStallTimer();
+        setIsBuffering(false);
+    };
 
     // Efeito para sincronizar volume e mudo dinamicamente
     useEffect(() => {
@@ -805,7 +830,9 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef
 
     // Cleanup completo do decodificador ao desmontar ou trocar de URL
     useEffect(() => {
+        setIsBuffering(true);
         return () => {
+            clearStallTimer();
             console.log("🧹 Liberando decodificadores de hardware...");
             [videoRef.current, bgVideoRef.current].forEach(el => {
                 if (el) {
@@ -853,6 +880,10 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef
                 preload="auto"
                 onEnded={onEnded}
                 onError={onError}
+                onWaiting={handleWaiting}
+                onStalled={handleWaiting}
+                onCanPlay={handleCanPlay}
+                onPlaying={handleCanPlay}
                 onPlay={(e) => {
                     e.target.muted = isMuted;
                     e.target.volume = volume / 100;
@@ -863,6 +894,11 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef
                     objectFit: fitMode === 'cover' ? 'cover' : (fitMode === 'fill' ? 'fill' : 'contain')
                 }}
             />
+            {isBuffering && (
+                <div className="absolute inset-0 z-20 flex items-center justify-center bg-zinc-300/90 text-zinc-700 font-semibold">
+                    Carregando vídeo…
+                </div>
+            )}
         </div>
     );
 };
