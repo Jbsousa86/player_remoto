@@ -37,13 +37,6 @@ export const mediaCache = {
         const existingRequests = await cache.keys();
         const existingUrls = new Set(existingRequests.map(request => request.url));
 
-        for (const request of existingRequests) {
-            if (!current.has(request.url)) {
-                await cache.delete(request);
-                delete index[request.url];
-            }
-        }
-
         const pending = [...current.values()].filter(item => !existingUrls.has(item.url));
         let cursor = 0;
         let completed = 0;
@@ -96,7 +89,21 @@ export const mediaCache = {
 
         await Promise.all(Array.from({ length: Math.min(MAX_PARALLEL_DOWNLOADS, pending.length) }, worker));
         writeIndex(screenId, index);
-        return { supported: true, cached: completed, failed, total: pending.length, errors: errors.slice(-10) };
+        return { supported: true, cached: completed, failed, total: pending.length, assets: current.size, errors: errors.slice(-10) };
+    },
+
+    async pruneToPlaylist(screenId, playlist) {
+        if (!screenId || !('caches' in window)) return;
+        const keep = new Set((playlist || []).filter(isCacheableMedia).map(item => item.url));
+        const cache = await caches.open(cacheNameFor());
+        const index = readIndex(screenId);
+        for (const request of await cache.keys()) {
+            if (!keep.has(request.url)) {
+                await cache.delete(request);
+                delete index[request.url];
+            }
+        }
+        writeIndex(screenId, index);
     },
 
     async clear(screenId) {

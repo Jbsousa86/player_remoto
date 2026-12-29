@@ -1044,7 +1044,9 @@ const AdminPanel = ({ isPairing = false }) => {
                             const progressDone = (cache.completed || 0) + (cache.failed || 0);
                             const progressPercent = progressTotal ? Math.min(100, Math.round((progressDone / progressTotal) * 100)) : 0;
                             const stateLabel = {
+                                preparing: 'Preparando playlist nova',
                                 syncing: 'Sincronizando mídias',
+                                waiting: 'Aguardando conexão',
                                 ready: 'Cache atualizado',
                                 partial: 'Cache com falhas',
                                 error: 'Erro ao sincronizar',
@@ -1092,13 +1094,13 @@ const AdminPanel = ({ isPairing = false }) => {
                                         </div>
                                     </div>
 
-                                    {cache.state === 'syncing' && (
+                                    {['preparing', 'syncing', 'waiting'].includes(cache.state) && (
                                         <div className="mt-5">
                                             <div className="flex justify-between text-xs font-bold text-slate-500 mb-2">
-                                                <span>Download da playlist</span>
-                                                <span>{progressTotal ? `${progressDone} de ${progressTotal}` : 'Preparando'}</span>
+                                                <span>{cache.state === 'waiting' ? 'A playlist atual continua em exibição' : 'Download da playlist nova'}</span>
+                                                <span>{progressTotal ? `${progressDone} de ${progressTotal}` : cache.state === 'waiting' ? 'Pausado' : 'Preparando'}</span>
                                             </div>
-                                            <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-orange-500 transition-all" style={{ width: `${progressPercent}%` }} /></div>
+                                            <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full transition-all ${cache.state === 'waiting' ? 'bg-amber-500' : 'bg-orange-500'}`} style={{ width: `${progressPercent}%` }} /></div>
                                         </div>
                                     )}
 

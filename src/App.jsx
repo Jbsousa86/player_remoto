@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import PairingScreen from './components/PairingScreen';
 import PlayerScreen from './components/PlayerScreen';
@@ -18,7 +18,10 @@ function PlayerContainer() {
   const [isPaired, setIsPaired] = useState(false);
   const [screenId, setScreenId] = useState('');
   const [playlist, setPlaylist] = useState([]);
+  const [activePlaylist, setActivePlaylist] = useState([]);
   const [playlistLoaded, setPlaylistLoaded] = useState(false);
+  const playlistLoadedRef = useRef(false);
+  const activePlaylistRef = useRef([]);
   const [orientation, setOrientation] = useState('landscape');
   const [isMuted, setIsMuted] = useState(true);
   const [volume, setVolume] = useState(100);
@@ -108,7 +111,11 @@ function PlayerContainer() {
       if (backup) {
         const data = JSON.parse(backup);
         if (data.playlist) {
-          setPlaylist(data.playlist.filter(item => item.isActive !== false));
+          const backupPlaylist = data.playlist.filter(item => item.isActive !== false);
+          setPlaylist(backupPlaylist);
+          setActivePlaylist(backupPlaylist);
+          activePlaylistRef.current = backupPlaylist;
+          playlistLoadedRef.current = true;
           setPlaylistLoaded(true);
         }
         if (data.orientation) setOrientation(data.orientation);
@@ -132,6 +139,11 @@ function PlayerContainer() {
       // 1. Update Playlist
       if (data.playlist) {
         const newPlaylist = data.playlist.filter(item => item.isActive !== false);
+        if (!playlistLoadedRef.current) {
+          setActivePlaylist(newPlaylist);
+          activePlaylistRef.current = newPlaylist;
+          playlistLoadedRef.current = true;
+        }
         setPlaylist(prev => JSON.stringify(prev) === JSON.stringify(newPlaylist) ? prev : newPlaylist);
         setPlaylistLoaded(true);
       }
@@ -238,21 +250,44 @@ function PlayerContainer() {
       });
     };
 
-    reportStatus({ state: 'syncing', startedAt: Date.now() });
+    const alreadyActive = JSON.stringify(playlist) === JSON.stringify(activePlaylistRef.current);
+    reportStatus({ state: 'preparing', startedAt: Date.now(), assets: playlist.filter(item => ['image', 'video'].includes(item.type)).length });
     mediaCache.syncPlaylist(screenId, playlist, (progress) => {
       if (cancelled) return;
-      setMediaCacheStatus((current) => ({ ...current, ...progress, state: 'syncing' }));
+      setMediaCacheStatus((current) => ({ ...current, ...progress, state: 'preparing' }));
       if (Date.now() - lastRemoteProgressAt >= 5000) {
         lastRemoteProgressAt = Date.now();
-        reportStatus({ ...progress, state: 'syncing', updatedAt: Date.now() });
+        reportStatus({ ...progress, state: 'preparing', updatedAt: Date.now() });
       }
     }).then(async (result) => {
       if (cancelled) return;
+      if ((!result.supported || result.failed > 0) && !isOnline && !alreadyActive) {
+        const waitingStatus = {
+          ...result,
+          state: 'waiting',
+          message: result.supported
+            ? 'A troca da playlist aguarda conexão para baixar as mídias pendentes.'
+            : 'O armazenamento offline não está disponível neste player; a playlist atual foi mantida.',
+          lastSyncedAt: Date.now(),
+        };
+        setMediaCacheStatus(waitingStatus);
+        reportStatus(waitingStatus);
+        return;
+      }
+
+      if (!alreadyActive) {
+        activePlaylistRef.current = playlist;
+        setActivePlaylist(playlist);
+      }
+      await mediaCache.pruneToPlaylist(screenId, playlist);
       const status = await mediaCache.getStatus(screenId);
       const finalStatus = {
         ...result,
         ...status,
         state: result.supported ? (result.failed ? 'partial' : 'ready') : 'unsupported',
+        message: !result.supported
+          ? 'O cache não está disponível neste player; as mídias dependem da internet.'
+          : result.failed ? 'Algumas mídias não foram armazenadas e podem depender da internet.' : undefined,
         lastSyncedAt: Date.now(),
       };
       setMediaCacheStatus(finalStatus);
@@ -266,7 +301,7 @@ function PlayerContainer() {
       }
     });
     return () => { cancelled = true; };
-  }, [isPaired, screenId, playlist, playlistLoaded]);
+  }, [isPaired, screenId, playlist, playlistLoaded, isOnline]);
 
   // Heartbeat Mechanism
   useEffect(() => {
@@ -394,7 +429,7 @@ function PlayerContainer() {
         <PairingScreen onPair={handleManualPair} />
       ) : (
         <ErrorBoundary>
-          <PlayerScreen playlist={playlist} standbyOptions={standbyOptions} blockSchedules={blockSchedules} orientation={orientation} isMuted={isMuted} volume={volume} isPlaying={isPlaying} isStopped={isStopped} ticker={ticker} weatherLocation={weatherLocation} onMediaChange={handleMediaChange} queueEnabled={queueEnabled} queueState={queueState} screenTransition={screenTransition} />
+          <PlayerScreen playlist={activePlaylist} standbyOptions={standbyOptions} blockSchedules={blockSchedules} orientation={orientation} isMuted={isMuted} volume={volume} isPlaying={isPlaying} isStopped={isStopped} ticker={ticker} weatherLocation={weatherLocation} onMediaChange={handleMediaChange} queueEnabled={queueEnabled} queueState={queueState} screenTransition={screenTransition} />
         </ErrorBoundary>
       )}
     </div>
