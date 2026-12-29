@@ -792,10 +792,9 @@ const transitionVariants = {
     }
 };
 
-const VideoPlayer = ({ url, fitMode, isMuted, volume, audioUnlocked, onEnded, onError, videoRef }) => {
+const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef }) => {
     const bgVideoRef = useRef(null);
     const stallTimerRef = useRef(null);
-    const hasStartedRef = useRef(false);
     const [isBuffering, setIsBuffering] = useState(true);
 
     const clearStallTimer = () => {
@@ -824,15 +823,14 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, audioUnlocked, onEnded, on
     // Efeito para sincronizar volume e mudo dinamicamente
     useEffect(() => {
         if (videoRef.current) {
-            videoRef.current.muted = isMuted || !audioUnlocked || !hasStartedRef.current;
+            videoRef.current.muted = isMuted;
             videoRef.current.volume = volume / 100;
         }
-    }, [isMuted, volume, audioUnlocked, videoRef]);
+    }, [isMuted, volume, videoRef]);
 
     // Cleanup completo do decodificador ao desmontar ou trocar de URL
     useEffect(() => {
         setIsBuffering(true);
-        hasStartedRef.current = false;
         return () => {
             clearStallTimer();
             console.log("🧹 Liberando decodificadores de hardware...");
@@ -874,7 +872,6 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, audioUnlocked, onEnded, on
                 ref={videoRef}
                 src={url}
                 autoPlay
-                muted={true}
                 defaultMuted={true}
                 playsInline
                 disablePictureInPicture
@@ -886,11 +883,10 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, audioUnlocked, onEnded, on
                 onWaiting={handleWaiting}
                 onStalled={handleWaiting}
                 onCanPlay={handleCanPlay}
-                onPlaying={(e) => {
-                    handleCanPlay();
-                    hasStartedRef.current = true;
-                    e.currentTarget.muted = isMuted || !audioUnlocked;
-                    e.currentTarget.volume = volume / 100;
+                onPlaying={handleCanPlay}
+                onPlay={(e) => {
+                    e.target.muted = isMuted;
+                    e.target.volume = volume / 100;
                 }}
                 style={{
                     width: '100%',
@@ -1379,26 +1375,6 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
     const videoRef = useRef(null);
     const ytPlayerRef = useRef(null);
 
-    useEffect(() => {
-        if (audioUnlocked) return;
-        const unlockPlayerAudio = () => {
-            setAudioUnlocked(true);
-            if (currentType === 'video' && isPlaying && !isStopped && videoRef.current) {
-                videoRef.current.muted = isMuted;
-                videoRef.current.volume = volume / 100;
-                videoRef.current.play().catch((error) => {
-                    console.warn('Não foi possível ativar o áudio do vídeo:', error);
-                });
-            }
-        };
-        window.addEventListener('click', unlockPlayerAudio);
-        window.addEventListener('touchstart', unlockPlayerAudio);
-        return () => {
-            window.removeEventListener('click', unlockPlayerAudio);
-            window.removeEventListener('touchstart', unlockPlayerAudio);
-        };
-    }, [audioUnlocked, currentType, isPlaying, isStopped, isMuted, volume]);
-
 
     /* =========================
        YOUTUBE HELPERS
@@ -1501,24 +1477,16 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
     ========================== */
     useEffect(() => {
         if (currentType === 'video' && videoRef.current) {
-            // Autoplay is most reliable when the browser sees the video as muted
-            // before play() is requested. The onPlay handler applies the chosen sound state.
+            // 3. CAPTURA DE BLOQUEIO DE AUTOPLAY: Pula logo ao invés de congelar caso a TV bloqueie o vídeo
             if (isPlaying && !isStopped) {
-                const video = videoRef.current;
-                video.muted = true;
-                const playPromise = video.play();
+                const playPromise = videoRef.current.play();
                 if (playPromise !== undefined) {
                     playPromise.catch(e => {
                         console.warn('Erro ao tocar vídeo ou bloqueio de autoplay:', e);
-                        // Retry once muted, then let media errors and the stall watchdog report failure.
-                        if (currentItemIdRef.current !== currentItem?.id || !videoRef.current) return;
-                        videoRef.current.muted = true;
-                        const mutedRetry = videoRef.current.play();
-                        if (mutedRetry !== undefined) {
-                            mutedRetry.catch(retryError => {
-                                console.warn('Falha ao iniciar vídeo mesmo mutado:', retryError);
-                            });
-                        }
+                        // Aguarda 5 segundos antes de pular para não sobrecarregar
+                        setTimeout(() => {
+                            next(true);
+                        }, 5000);
                     });
                 }
             } else {
@@ -1532,6 +1500,7 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
 
     useEffect(() => {
         if (currentType === 'video' && videoRef.current) {
+            videoRef.current.muted = isMuted;
             videoRef.current.volume = volume / 100;
         } else if (currentType === 'youtube' && ytPlayerRef.current && typeof ytPlayerRef.current.setVolume === 'function') {
             ytPlayerRef.current.setVolume(volume);
@@ -1695,7 +1664,6 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
                                                         fitMode={currentItem.fitMode}
                                                         isMuted={isMuted}
                                                         volume={volume}
-                                                        audioUnlocked={audioUnlocked}
                                                         onEnded={next}
                                                         onError={(e) => {
                                                             const itemId = currentItem.id;
@@ -1903,15 +1871,6 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
                 >
                     <span>⚠️ Toque na tela para ativar o som das senhas</span>
                 </div>
-            )}
-            {currentType === 'video' && !isMuted && !audioUnlocked && (
-                <button
-                    type="button"
-                    onClick={() => setAudioUnlocked(true)}
-                    className="absolute bottom-6 left-1/2 -translate-x-1/2 z-[120] rounded-full bg-black/80 px-5 py-3 text-sm font-bold text-white shadow-xl"
-                >
-                    Toque na tela para ativar o áudio do vídeo
-                </button>
             )}
             
             {/* Elemento de áudio no DOM para evitar bloqueios de autoplay sem interação em headless Audio() */}
