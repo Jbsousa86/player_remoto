@@ -14,7 +14,7 @@ const withTimeout = (promise, timeoutMs, message) => new Promise((resolve, rejec
 });
 
 const isCacheableMedia = (item) =>
-    item && ['image', 'video'].includes(item.type) && typeof item.url === 'string' && /^https?:\/\//i.test(item.url);
+    item && item.type === 'image' && typeof item.url === 'string' && /^https?:\/\//i.test(item.url);
 
 const cacheKeyForUrl = (rawUrl) => {
     try {
@@ -24,40 +24,6 @@ const cacheKeyForUrl = (rawUrl) => {
     } catch {
         return rawUrl;
     }
-};
-
-const isHandledByWorkbox = (rawUrl) => {
-    try {
-        const url = new URL(rawUrl);
-        return url.hostname === 'images.unsplash.com' || /\.(?:png|jpg|jpeg|svg|gif|webp|avif|bmp|tiff|ico|mp4|webm|ogg|ogv|mov|m4v|mkv|avi)$/i.test(url.pathname);
-    } catch {
-        return false;
-    }
-};
-
-const consumeResponseBody = async (response) => {
-    if (response.body?.getReader) {
-        const reader = response.body.getReader();
-        while (true) {
-            const { done } = await reader.read();
-            if (done) break;
-        }
-        return;
-    }
-    await response.arrayBuffer();
-};
-
-const waitForCacheEntry = async (cache, cacheKey, expectedSize) => {
-    const deadline = Date.now() + CACHE_OPERATION_TIMEOUT_MS;
-    while (Date.now() < deadline) {
-        const response = await cache.match(cacheKey);
-        if (response?.status === 200) {
-            const cachedSize = Number(response.headers.get('content-length')) || 0;
-            if (!expectedSize || !cachedSize || cachedSize === expectedSize) return true;
-        }
-        await new Promise(resolve => setTimeout(resolve, 250));
-    }
-    return false;
 };
 
 // Share the Workbox cache so prefetched media is available to the service worker.
@@ -150,17 +116,7 @@ export const mediaCache = {
                                 reservedBytes += reservation;
                             }
                             const cacheKey = cacheKeyForUrl(item.url);
-                            const serviceWorkerHandlesMedia = Boolean(navigator.serviceWorker?.controller) && isHandledByWorkbox(item.url);
-                            if (serviceWorkerHandlesMedia) {
-                                // Workbox owns writes to its runtime cache. Drain the page's
-                                // response and wait for Workbox instead of racing a second put.
-                                await consumeResponseBody(response);
-                                if (!await waitForCacheEntry(cache, cacheKey, mediaSize)) {
-                                    throw new Error('O service worker não confirmou o vídeo no cache');
-                                }
-                            } else {
-                                await cache.put(cacheKey, response);
-                            }
+                            await cache.put(cacheKey, response);
                             index[cacheKey] = { bytes: mediaSize, type: item.type, cachedAt: Date.now() };
                             cachedBytes += mediaSize;
                             completed += 1;

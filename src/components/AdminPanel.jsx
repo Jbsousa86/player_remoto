@@ -1089,7 +1089,7 @@ const AdminPanel = ({ isPairing = false }) => {
                                             </div>
                                             <div>
                                                 <h2 className="text-lg font-black">Cache de mídia</h2>
-                                                <p className="text-sm text-slate-500 mt-1">Status reportado pelo player desta tela</p>
+                                                <p className="text-sm text-slate-500 mt-1">Imagens ficam no cache local; vídeos tocam direto pela internet.</p>
                                             </div>
                                         </div>
                                         <div className={`inline-flex items-center gap-2 self-start px-3 py-1.5 rounded-full text-xs font-bold ${online ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
@@ -1123,7 +1123,7 @@ const AdminPanel = ({ isPairing = false }) => {
                                     {['preparing', 'syncing', 'waiting'].includes(cache.state) && (
                                         <div className="mt-5">
                                             <div className="flex justify-between text-xs font-bold text-slate-500 mb-2">
-                                                <span>{cache.state === 'waiting' ? 'A playlist atual continua em exibição' : 'Download da playlist nova'}</span>
+                                                <span>{cache.state === 'waiting' ? 'A playlist atual continua em exibição' : 'Download das imagens da playlist'}</span>
                                                 <span>{progressTotal ? `${progressDone} de ${progressTotal}` : cache.state === 'waiting' ? 'Pausado' : 'Preparando'}</span>
                                             </div>
                                             <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full transition-all ${cache.state === 'waiting' ? 'bg-amber-500' : 'bg-orange-500'}`} style={{ width: `${progressPercent}%` }} /></div>
