@@ -86,7 +86,7 @@ export const mediaCache = {
                     media = 'URL inválida';
                 }
                 activeDownloads.set(item.url, media);
-                onProgress({ completed, failed, total: pending.length, cachedCount: existingUrls.size + completed, cachedBytes, active: [...activeDownloads.values()], errors: errors.slice(-10) });
+                onProgress({ phase: 'downloading', completed, failed, total: pending.length, cachedCount: existingUrls.size + completed, cachedBytes, active: [...activeDownloads.values()], errors: errors.slice(-10) });
                 try {
                     const response = await fetch(item.url, { mode: 'cors', credentials: 'omit', ...(controller ? { signal: controller.signal } : {}) });
                     if (!response.ok || response.type === 'opaque') throw new Error(`HTTP ${response.status || 'opaque'}`);
@@ -108,7 +108,7 @@ export const mediaCache = {
                     clearTimeout(timeout);
                     activeDownloads.delete(item.url);
                 }
-                onProgress({ completed, failed, total: pending.length, cachedCount: existingUrls.size + completed, cachedBytes, active: [...activeDownloads.values()], errors: errors.slice(-10) });
+                onProgress({ phase: 'downloading', completed, failed, total: pending.length, cachedCount: existingUrls.size + completed, cachedBytes, active: [...activeDownloads.values()], errors: errors.slice(-10) });
             }
         };
 

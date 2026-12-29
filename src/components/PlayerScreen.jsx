@@ -867,7 +867,7 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef
     );
 };
 
-const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orientation = 'landscape', isMuted = true, volume = 100, isPlaying = true, isStopped = false, ticker = null, weatherLocation = null, onMediaChange, queueEnabled = false, queueState = null, screenTransition = 'fade-zoom' }) => {
+const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orientation = 'landscape', isMuted = true, volume = 100, isPlaying = true, isStopped = false, ticker = null, weatherLocation = null, onMediaChange, onPlaybackError, queueEnabled = false, queueState = null, screenTransition = 'fade-zoom' }) => {
     // 1. FILTRO DE ATIVOS: Evita que o player tente ler mídias inativadas no painel
     const [activePlaylist, setActivePlaylist] = useState([]);
     const scheduledAdIdsRef = useRef([]);
@@ -1309,6 +1309,18 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
     }, []);
 
     const currentItem = activePlaylist?.length ? activePlaylist[currentIndex] : null;
+    const currentItemIdRef = useRef(currentItem?.id);
+    const videoRetriesRef = useRef({ id: currentItem?.id, attempts: 0 });
+    const videoRetryTimerRef = useRef(null);
+
+    useEffect(() => {
+        if (videoRetryTimerRef.current) clearTimeout(videoRetryTimerRef.current);
+        currentItemIdRef.current = currentItem?.id;
+        videoRetriesRef.current = { id: currentItem?.id, attempts: 0 };
+        return () => {
+            if (videoRetryTimerRef.current) clearTimeout(videoRetryTimerRef.current);
+        };
+    }, [currentItem?.id]);
 
     useEffect(() => {
         if (onMediaChange) {
@@ -1618,11 +1630,40 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
                                                         volume={volume}
                                                         onEnded={next}
                                                         onError={(e) => {
-                                                            console.error('Video playback error, waiting before retry/skip:', e);
-                                                            // Em vez de avançar instantaneamente, aguarda 5 segundos para evitar loops síncronos
-                                                            setTimeout(() => {
-                                                                next(true);
-                                                            }, 5000);
+                                                            const itemId = currentItem.id;
+                                                            if (videoRetriesRef.current.id !== itemId) videoRetriesRef.current = { id: itemId, attempts: 0 };
+                                                            if (videoRetriesRef.current.attempts < 2) {
+                                                                videoRetriesRef.current.attempts += 1;
+                                                                console.warn(`Falha ao reproduzir vídeo; tentativa ${videoRetriesRef.current.attempts}/2`, e);
+                                                                if (videoRetryTimerRef.current) clearTimeout(videoRetryTimerRef.current);
+                                                                videoRetryTimerRef.current = setTimeout(() => {
+                                                                    if (currentItemIdRef.current !== itemId || !videoRef.current) return;
+                                                                    try {
+                                                                        videoRef.current.currentTime = 0;
+                                                                        videoRef.current.load();
+                                                                    } catch (retryError) {
+                                                                        console.warn('Falha ao reiniciar o vídeo:', retryError);
+                                                                    }
+                                                                }, 1500);
+                                                                return;
+                                                            }
+
+                                                            const mediaError = e.currentTarget.error;
+                                                            let media = currentItem.url;
+                                                            try {
+                                                                const parsedUrl = new URL(currentItem.url);
+                                                                parsedUrl.search = '';
+                                                                media = `${parsedUrl.host}${parsedUrl.pathname}`;
+                                                            } catch { /* Keep the original media string for diagnostics. */ }
+                                                            onPlaybackError?.({
+                                                                itemId,
+                                                                media,
+                                                                code: mediaError?.code || null,
+                                                                message: mediaError?.message || 'Falha após duas tentativas de reprodução',
+                                                                timestamp: Date.now(),
+                                                            });
+                                                            console.error('Vídeo falhou após duas tentativas; avançando para o próximo item.', e);
+                                                            videoRetryTimerRef.current = setTimeout(() => next(true), 5000);
                                                         }}
                                                         videoRef={videoRef}
                                                     />

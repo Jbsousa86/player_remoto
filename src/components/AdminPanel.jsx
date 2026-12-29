@@ -1137,6 +1137,11 @@ const AdminPanel = ({ isPairing = false }) => {
                                     )}
 
                                     {cache.message && <p className="mt-4 text-sm text-red-700 bg-red-50 rounded-xl px-4 py-3">{cache.message}</p>}
+                                    {selectedScreen.lastPlaybackError && (
+                                        <div className="mt-4 text-xs text-red-800 bg-red-50 border border-red-100 rounded-xl px-4 py-3">
+                                            <span className="font-black">Última falha de vídeo:</span> {selectedScreen.lastPlaybackError.media} · código {selectedScreen.lastPlaybackError.code ?? 'indisponível'} · {selectedScreen.lastPlaybackError.message}
+                                        </div>
+                                    )}
                                     {cache.errors?.length > 0 && (
                                         <div className="mt-5 border-t border-slate-100 pt-4">
                                             <h3 className="text-xs font-black uppercase tracking-wider text-amber-700 mb-2">Falhas de download</h3>

@@ -266,17 +266,18 @@ function PlayerContainer() {
       message: !alreadyActive && isOnline ? 'Reprodução ativa; preparando cache em segundo plano.' : undefined,
     });
     const progressReporter = setInterval(() => {
-      if (!cancelled && latestProgress && Date.now() - lastRemoteProgressAt >= 9000) {
+      if (!cancelled && latestProgress?.active?.length && Date.now() - lastRemoteProgressAt >= 30000) {
         lastRemoteProgressAt = Date.now();
         reportStatus({ ...latestProgress, state: 'preparing', updatedAt: Date.now() });
       }
-    }, 10000);
+    }, 30000);
     mediaCache.syncPlaylist(screenId, playlist, (progress) => {
       if (cancelled) return;
       const phaseChanged = latestProgress?.phase !== progress.phase;
+      const downloadStarted = !latestProgress?.active?.length && Boolean(progress.active?.length);
       latestProgress = progress;
       setMediaCacheStatus((current) => ({ ...current, ...progress, state: 'preparing' }));
-      if (phaseChanged || Date.now() - lastRemoteProgressAt >= 5000) {
+      if (phaseChanged || downloadStarted || Date.now() - lastRemoteProgressAt >= 30000) {
         lastRemoteProgressAt = Date.now();
         reportStatus({ ...progress, state: 'preparing', updatedAt: Date.now() });
       }
@@ -399,6 +400,11 @@ function PlayerContainer() {
     syncService.updateScreen(screenId, { currentPlayingId: id }).catch(e => console.warn('Erro ao atualizar status de mídia:', e));
   }, [isPaired, screenId]);
 
+  const handlePlaybackError = useCallback((error) => {
+    if (!isPaired || !screenId) return;
+    syncService.updateScreen(screenId, { lastPlaybackError: error }).catch(e => console.warn('Erro ao registrar falha de reprodução:', e));
+  }, [isPaired, screenId]);
+
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(err => {
@@ -453,7 +459,7 @@ function PlayerContainer() {
         <PairingScreen onPair={handleManualPair} />
       ) : (
         <ErrorBoundary>
-          <PlayerScreen playlist={activePlaylist} standbyOptions={standbyOptions} blockSchedules={blockSchedules} orientation={orientation} isMuted={isMuted} volume={volume} isPlaying={isPlaying} isStopped={isStopped} ticker={ticker} weatherLocation={weatherLocation} onMediaChange={handleMediaChange} queueEnabled={queueEnabled} queueState={queueState} screenTransition={screenTransition} />
+          <PlayerScreen playlist={activePlaylist} standbyOptions={standbyOptions} blockSchedules={blockSchedules} orientation={orientation} isMuted={isMuted} volume={volume} isPlaying={isPlaying} isStopped={isStopped} ticker={ticker} weatherLocation={weatherLocation} onMediaChange={handleMediaChange} onPlaybackError={handlePlaybackError} queueEnabled={queueEnabled} queueState={queueState} screenTransition={screenTransition} />
         </ErrorBoundary>
       )}
     </div>
