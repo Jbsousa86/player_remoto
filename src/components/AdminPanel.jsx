@@ -1132,7 +1132,7 @@ const AdminPanel = ({ isPairing = false }) => {
                         />
 
                         {/* Standby Customization Control */}
-                        <div className="bg-white shadow-sm border border-slate-200 p-6 lg:p-8 rounded-3xl shadow-2xl mb-12 flex flex-col lg:flex-row gap-6 items-center">
+                        <div className="bg-white border border-slate-200 p-6 lg:p-8 rounded-3xl shadow-2xl mb-12 flex flex-col lg:flex-row gap-6 items-center">
                             <div className="flex-1 w-full space-y-4">
                                 <div>
                                     <label className="block text-[10px] font-black text-zinc-500 uppercase mb-2 ml-1 tracking-[0.2em]">URL da Logo (Tela de Espera)</label>
@@ -1147,7 +1147,7 @@ const AdminPanel = ({ isPairing = false }) => {
                                         />
                                         <div className="shrink-0 flex">
                                             <input type="file" id="logo-upload" accept="image/*" className="hidden" onChange={(e) => handleStandbyImageUpload(e, 'logo')} disabled={isUploadingStandby.logo} />
-                                            <label htmlFor="logo-upload" className={`cursor-pointer flex items-center justify-center px-4 py-4 rounded-2xl font-black uppercase tracking-widest transition-all text-[10px] border ${isUploadingStandby.logo ? 'bg-white shadow-sm border-slate-300 text-zinc-500' : 'bg-white shadow-sm hover:bg-slate-100 border-slate-300 text-zinc-900 shadow-xl hover:scale-105 active:scale-95'}`}>
+                                            <label htmlFor="logo-upload" className={`cursor-pointer flex items-center justify-center px-4 py-4 rounded-2xl font-black uppercase tracking-widest transition-all text-[10px] border ${isUploadingStandby.logo ? 'bg-white shadow-sm border-slate-300 text-zinc-500' : 'bg-white hover:bg-slate-100 border-slate-300 text-zinc-900 shadow-xl hover:scale-105 active:scale-95'}`}>
                                                 {isUploadingStandby.logo ? <Loader2 className="w-4 h-4 animate-spin" /> : '📁 Upload'}
                                             </label>
                                         </div>
@@ -1166,7 +1166,7 @@ const AdminPanel = ({ isPairing = false }) => {
                                         />
                                         <div className="shrink-0 flex">
                                             <input type="file" id="bg-upload" accept="image/*" className="hidden" onChange={(e) => handleStandbyImageUpload(e, 'background')} disabled={isUploadingStandby.background} />
-                                            <label htmlFor="bg-upload" className={`cursor-pointer flex items-center justify-center px-4 py-4 rounded-2xl font-black uppercase tracking-widest transition-all text-[10px] border ${isUploadingStandby.background ? 'bg-white shadow-sm border-slate-300 text-zinc-500' : 'bg-white shadow-sm hover:bg-slate-100 border-slate-300 text-zinc-900 shadow-xl hover:scale-105 active:scale-95'}`}>
+                                            <label htmlFor="bg-upload" className={`cursor-pointer flex items-center justify-center px-4 py-4 rounded-2xl font-black uppercase tracking-widest transition-all text-[10px] border ${isUploadingStandby.background ? 'bg-white shadow-sm border-slate-300 text-zinc-500' : 'bg-white hover:bg-slate-100 border-slate-300 text-zinc-900 shadow-xl hover:scale-105 active:scale-95'}`}>
                                                 {isUploadingStandby.background ? <Loader2 className="w-4 h-4 animate-spin" /> : '📁 Upload'}
                                             </label>
                                         </div>
@@ -1179,7 +1179,7 @@ const AdminPanel = ({ isPairing = false }) => {
                         </div>
 
                         {/* Ticker Control */}
-                        <div className="bg-white shadow-sm border border-slate-200 p-6 lg:p-8 rounded-3xl shadow-2xl mb-12 flex flex-col lg:flex-row gap-6 items-center">
+                        <div className="bg-white border border-slate-200 p-6 lg:p-8 rounded-3xl shadow-2xl mb-12 flex flex-col lg:flex-row gap-6 items-center">
                             <div className="flex-1 w-full">
                                 <label className="block text-[10px] font-black text-zinc-500 uppercase mb-3 ml-1 tracking-[0.2em]">Letreiro / Ticker (Rodapé)</label>
                                 <input 
@@ -1327,7 +1327,7 @@ const AdminPanel = ({ isPairing = false }) => {
                         </div>
 
                         {/* Configurações de Localização (Clima) */}
-                        <div className="bg-white shadow-sm border border-slate-200 p-6 lg:p-8 rounded-3xl shadow-2xl mb-12 flex flex-col lg:flex-row gap-6 items-center">
+                        <div className="bg-white border border-slate-200 p-6 lg:p-8 rounded-3xl shadow-2xl mb-12 flex flex-col lg:flex-row gap-6 items-center">
                             <div className="flex-1 w-full">
                                 <label className="block text-[10px] font-black text-zinc-500 uppercase mb-3 ml-1 tracking-[0.2em]">Localização Fixa para o Clima (Opcional)</label>
                                 <div className="flex gap-2">
@@ -1358,9 +1358,9 @@ const AdminPanel = ({ isPairing = false }) => {
                                 </div>
                                 {weatherLocation ? (
                                     <div className="flex flex-wrap gap-4 mt-3 ml-1 opacity-70">
-                                        <div className="bg-white shadow-sm rounded-lg px-3 py-1.5 text-xs text-emerald-400 font-mono shadow-inner"><strong>Cidade:</strong> {weatherLocation.city}</div>
-                                        <div className="bg-white shadow-sm rounded-lg px-3 py-1.5 text-xs text-emerald-400 font-mono shadow-inner"><strong>Lat:</strong> {weatherLocation.lat}</div>
-                                        <div className="bg-white shadow-sm rounded-lg px-3 py-1.5 text-xs text-emerald-400 font-mono shadow-inner"><strong>Lon:</strong> {weatherLocation.lon}</div>
+                                        <div className="bg-white rounded-lg px-3 py-1.5 text-xs text-emerald-400 font-mono shadow-inner"><strong>Cidade:</strong> {weatherLocation.city}</div>
+                                        <div className="bg-white rounded-lg px-3 py-1.5 text-xs text-emerald-400 font-mono shadow-inner"><strong>Lat:</strong> {weatherLocation.lat}</div>
+                                        <div className="bg-white rounded-lg px-3 py-1.5 text-xs text-emerald-400 font-mono shadow-inner"><strong>Lon:</strong> {weatherLocation.lon}</div>
                                     </div>
                                 ) : (
                                     <p className="text-[10px] text-zinc-500 mt-2 ml-1">Se não definido, o totem tentará usar o GPS ou IP para descobrir onde está.</p>
@@ -1369,7 +1369,7 @@ const AdminPanel = ({ isPairing = false }) => {
                         </div>
 
                         {/* Módulo de Fila de Atendimento */}
-                        <div className="bg-white shadow-sm border border-slate-200 p-6 lg:p-8 rounded-3xl shadow-2xl mb-12">
+                        <div className="bg-white border border-slate-200 p-6 lg:p-8 rounded-3xl shadow-2xl mb-12">
                             <div className="flex flex-col lg:flex-row gap-6 items-center justify-between">
                                 <div className="flex-1 w-full">
                                     <h3 className="text-base font-black text-zinc-900 mb-1">Módulo de Fila de Atendimento</h3>
@@ -1426,7 +1426,7 @@ const AdminPanel = ({ isPairing = false }) => {
                         </div>
 
                         {/* Global RSS and Ticker Defaults */}
-                        <div className="bg-white shadow-sm border border-slate-200 p-6 lg:p-8 rounded-3xl shadow-2xl mb-12">
+                        <div className="bg-white border border-slate-200 p-6 lg:p-8 rounded-3xl shadow-2xl mb-12">
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                                 <div className="space-y-4">
                                     <div>
@@ -1454,7 +1454,7 @@ const AdminPanel = ({ isPairing = false }) => {
 
                         {/* Block Scheduling Control */}
                         {uniqueBlocks.length > 0 && (
-                            <div className="bg-white shadow-sm border border-slate-200 p-6 lg:p-8 rounded-3xl shadow-2xl mb-12">
+                            <div className="bg-white border border-slate-200 p-6 lg:p-8 rounded-3xl shadow-2xl mb-12">
                                 <h3 className="text-[10px] font-black text-zinc-500 uppercase mb-6 tracking-[0.2em] flex items-center gap-2">
                                     <Clock className="w-4 h-4" /> Agendamento de Blocos
                                 </h3>
@@ -1529,7 +1529,7 @@ const AdminPanel = ({ isPairing = false }) => {
                     </div>
                 ) : (
                     <div className="h-full flex flex-col items-center justify-center text-center p-12">
-                        <div className="w-24 h-24 bg-white shadow-sm border border-slate-200 rounded-3xl flex items-center justify-center mb-8 shadow-2xl">
+                        <div className="w-24 h-24 bg-white border border-slate-200 rounded-3xl flex items-center justify-center mb-8 shadow-2xl">
                             <Monitor className="w-10 h-10 text-zinc-700" />
                         </div>
                         <h2 className="text-3xl font-black mb-3 uppercase tracking-tighter leading-none italic">Selecione <span className="text-zinc-700">um Totem</span></h2>
