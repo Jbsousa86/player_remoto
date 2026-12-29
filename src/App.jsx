@@ -252,7 +252,7 @@ function PlayerContainer() {
     };
 
     const alreadyActive = JSON.stringify(playlist) === JSON.stringify(activePlaylistRef.current);
-    const assets = playlist.filter(item => ['image', 'video'].includes(item.type)).length;
+    const assets = playlist.filter(item => item.type === 'image').length;
     if (!alreadyActive && isOnline) {
       // Online playback must not wait for Cache Storage. The media can stream
       // from its source while the background cache is being prepared.
