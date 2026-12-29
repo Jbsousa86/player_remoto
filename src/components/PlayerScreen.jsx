@@ -1197,6 +1197,7 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
             const spMinute = now.getUTCMinutes();
             
             let currentTimeStr;
+            let currentDay = now.getDay();
             try {
                 const tz = window.playerTimeZone || 'America/Sao_Paulo';
                 currentTimeStr = new Intl.DateTimeFormat('pt-BR', {
@@ -1205,6 +1206,8 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
                     minute: '2-digit',
                     hour12: false
                 }).format(now);
+                const weekday = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).format(now);
+                currentDay = ({ Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 })[weekday] ?? currentDay;
             } catch (e) {
                 // Fallback de segurança matemático via UTC puro caso a TV antiga não suporte a API de Intl.
                 let spHour = now.getUTCHours() - 3;
@@ -1217,7 +1220,23 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
 
             const playable = playlist?.filter(item => {
                 if (item.isActive === false) return false;
-                if (item.block && blockSchedules?.[item.block]) {
+                if (item.isAdvertisement) {
+                    const schedule = item.adSchedule || {};
+                    const { startTime, endTime } = schedule;
+                    const days = Array.isArray(schedule.days) ? schedule.days : [0, 1, 2, 3, 4, 5, 6];
+                    if (!startTime || !endTime || days.length === 0) return false;
+                    let isScheduledNow = false;
+                    if (startTime <= endTime) {
+                        isScheduledNow = days.includes(currentDay) && currentTimeStr >= startTime && currentTimeStr < endTime;
+                    } else if (currentTimeStr >= startTime) {
+                        isScheduledNow = days.includes(currentDay);
+                    } else if (currentTimeStr < endTime) {
+                        const previousDay = (currentDay + 6) % 7;
+                        isScheduledNow = days.includes(previousDay);
+                    }
+                    if (!isScheduledNow) return false;
+                }
+                if (!item.isAdvertisement && item.block && blockSchedules?.[item.block]) {
                     const { startTime, endTime } = blockSchedules[item.block];
                     if (startTime && endTime) {
                         if (startTime <= endTime) {

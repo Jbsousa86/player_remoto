@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'; // Certifique-se de que o caminho pa
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
 import { Capacitor } from '@capacitor/core';
-import { LayoutDashboard, LogOut, RefreshCw, Monitor, Loader2, Smartphone, Clock, Database, CheckCircle2, AlertTriangle, HardDrive, Wifi, WifiOff } from 'lucide-react';
+import { LayoutDashboard, LogOut, RefreshCw, Monitor, Loader2, Smartphone, Clock, Database, CheckCircle2, AlertTriangle, HardDrive, Wifi, WifiOff, Megaphone } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import AdminHeader from './AdminHeader';
 import AddItemForm from './AddItemForm';
@@ -952,9 +952,18 @@ const AdminPanel = ({ isPairing = false }) => {
         const updatedPlaylist = playlist.map(item => 
             item.id === id ? { ...item, ...updatedProps } : item
         );
+        setPlaylist(updatedPlaylist);
         
         // This is a quick background update, so no need for global isSyncing spinner
         await syncService.updatePlaylist(selectedScreen.id, updatedPlaylist);
+    };
+
+    const updateAdvertisement = (item, patch) => {
+        const currentSchedule = item.adSchedule || { startTime: '', endTime: '', days: [0, 1, 2, 3, 4, 5, 6] };
+        return updateItem(item.id, {
+            ...patch,
+            adSchedule: { ...currentSchedule, ...(patch.adSchedule || {}) }
+        });
     };
 
     const handleClearPlaylist = async () => {
@@ -1507,6 +1516,72 @@ const AdminPanel = ({ isPairing = false }) => {
                                 </div>
                             </div>
                         )}
+
+                        <section className="bg-white border border-slate-200 p-6 lg:p-8 rounded-3xl shadow-xl mb-12">
+                            <div className="flex items-start gap-3 mb-6">
+                                <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0"><Megaphone className="w-5 h-5" /></div>
+                                <div>
+                                    <h3 className="text-lg font-black">Programação de anúncios</h3>
+                                    <p className="text-sm text-slate-500 mt-1">Escolha imagens e vídeos para entrarem no ciclo nos dias e horários definidos.</p>
+                                </div>
+                            </div>
+                            <div className="space-y-3">
+                                {playlist.filter(item => ['image', 'video'].includes(item.type)).map(item => {
+                                    const schedule = item.adSchedule || { startTime: '', endTime: '', days: [0, 1, 2, 3, 4, 5, 6] };
+                                    const days = schedule.days || [0, 1, 2, 3, 4, 5, 6];
+                                    const weekDays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+                                    return (
+                                        <div key={item.id} className="border border-slate-200 rounded-2xl p-4">
+                                            <div className="flex flex-col md:flex-row md:items-center gap-4">
+                                                <label className="flex items-center gap-3 min-w-0 md:w-64 cursor-pointer">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={item.isAdvertisement === true}
+                                                        onChange={(event) => updateAdvertisement(item, {
+                                                            isAdvertisement: event.target.checked,
+                                                            adSchedule: item.adSchedule || { startTime: '', endTime: '', days: [0, 1, 2, 3, 4, 5, 6] }
+                                                        }).catch(() => alert('Erro ao salvar o anúncio.'))}
+                                                        className="w-4 h-4 accent-orange-500 shrink-0"
+                                                    />
+                                                    <span className="text-sm font-bold truncate" title={item.url}>{item.type === 'video' ? '🎬' : '🖼️'} {item.url}</span>
+                                                </label>
+                                                {item.isAdvertisement && (
+                                                    <>
+                                                        <div className="flex items-center gap-3">
+                                                            <label className="text-[10px] font-black uppercase text-slate-500">Das
+                                                                <input type="time" value={schedule.startTime || ''} onChange={(event) => updateAdvertisement(item, { adSchedule: { startTime: event.target.value } }).catch(() => alert('Erro ao salvar o horário.'))} className="block mt-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-zinc-900" />
+                                                            </label>
+                                                            <label className="text-[10px] font-black uppercase text-slate-500">Até
+                                                                <input type="time" value={schedule.endTime || ''} onChange={(event) => updateAdvertisement(item, { adSchedule: { endTime: event.target.value } }).catch(() => alert('Erro ao salvar o horário.'))} className="block mt-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-zinc-900" />
+                                                            </label>
+                                                        </div>
+                                                        <div className="flex flex-wrap gap-1.5 md:ml-auto">
+                                                            {weekDays.map((day, dayIndex) => {
+                                                                const selected = days.includes(dayIndex);
+                                                                return (
+                                                                    <button
+                                                                        key={day}
+                                                                        type="button"
+                                                                        aria-pressed={selected}
+                                                                        onClick={() => updateAdvertisement(item, { adSchedule: { days: selected ? days.filter(value => value !== dayIndex) : [...days, dayIndex].sort() } }).catch(() => alert('Erro ao salvar os dias.'))}
+                                                                        className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black ${selected ? 'bg-orange-500 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                                                                    >{day}</button>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    </>
+                                                )}
+                                            </div>
+                                            {item.isAdvertisement && (!schedule.startTime || !schedule.endTime || days.length === 0) && (
+                                                <p className="text-xs text-amber-700 mt-3">Defina início, fim e pelo menos um dia para ativar este anúncio.</p>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                                {!playlist.some(item => ['image', 'video'].includes(item.type)) && <p className="text-sm text-slate-500">Adicione uma imagem ou vídeo à playlist para programar um anúncio.</p>}
+                            </div>
+                            <p className="text-xs text-slate-400 mt-4">Os horários usam o fuso configurado no player (padrão: São Paulo). Faixas que cruzam a meia-noite são aceitas.</p>
+                        </section>
 
                         {/* Playlist Header */}
                         <div className="flex items-center justify-between mb-8 px-2">
