@@ -58,6 +58,7 @@ const AdminPanel = ({ isPairing = false }) => {
     const [newScreenData, setNewScreenData] = useState({ id: '', name: '' });
     const [localSchedules, setLocalSchedules] = useState({});
     const [scheduleSaveStatus, setScheduleSaveStatus] = useState({});
+    const [activeTab, setActiveTab] = useState('midias');
     const [hasAppliedGlobalDefaults, setHasAppliedGlobalDefaults] = useState(false);
     const scheduleTimeouts = useRef({});
 
@@ -1062,7 +1063,33 @@ const AdminPanel = ({ isPairing = false }) => {
                             isSyncing={isSyncing}
                         />
 
-                        {(() => {
+                        {/* Menu de Navegação por Abas */}
+                        <nav className="flex flex-wrap gap-2 bg-white border border-slate-200 p-2 rounded-2xl mb-8 shadow-sm" aria-label="Seções do painel">
+                            {[
+                                { id: 'midias', label: 'Mídias & Playlist' },
+                                { id: 'comerciais', label: 'Comerciais & Blocos' },
+                                { id: 'letreiro', label: 'Letreiro & Clima' },
+                                { id: 'sistema', label: 'Senhas & Cache' },
+                            ].map(tab => {
+                                const isActive = activeTab === tab.id;
+                                return (
+                                    <button
+                                        key={tab.id}
+                                        type="button"
+                                        onClick={() => setActiveTab(tab.id)}
+                                        className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                                            isActive
+                                                ? 'bg-orange-500 text-white shadow-sm'
+                                                : 'text-slate-600 hover:bg-slate-100 hover:text-zinc-900'
+                                        }`}
+                                    >
+                                        {tab.label}
+                                    </button>
+                                );
+                            })}
+                        </nav>
+
+                        {activeTab === 'sistema' && (() => {
                             const cache = selectedScreen.mediaCache || {};
                             const online = isScreenOnline(selectedScreen.lastSeen);
                             const progressTotal = cache.total || 0;
@@ -1158,6 +1185,8 @@ const AdminPanel = ({ isPairing = false }) => {
                             );
                         })()}
 
+                        {activeTab === 'midias' && (
+                        <>
                         <AddItemForm
                             newItem={newItem}
                             setNewItem={setNewItem}
@@ -1217,7 +1246,11 @@ const AdminPanel = ({ isPairing = false }) => {
                                 {standbyLogo ? <img src={standbyLogo} alt="Logo" className="max-h-20 object-contain drop-shadow-lg" /> : <span className="text-4xl opacity-50 drop-shadow-lg">📺</span>}
                             </div>
                         </div>
+                        </>
+                        )}
 
+                        {activeTab === 'letreiro' && (
+                        <>
                         {/* Ticker Control */}
                         <div className="bg-white border border-slate-200 p-6 lg:p-8 rounded-3xl shadow-2xl mb-12 flex flex-col lg:flex-row gap-6 items-center">
                             <div className="flex-1 w-full">
@@ -1407,7 +1440,11 @@ const AdminPanel = ({ isPairing = false }) => {
                                 )}
                             </div>
                         </div>
+                        </>
+                        )}
 
+                        {activeTab === 'sistema' && (
+                        <>
                         {/* Módulo de Fila de Atendimento */}
                         <div className="bg-white border border-slate-200 p-6 lg:p-8 rounded-3xl shadow-2xl mb-12">
                             <div className="flex flex-col lg:flex-row gap-6 items-center justify-between">
@@ -1491,7 +1528,11 @@ const AdminPanel = ({ isPairing = false }) => {
 
                             </div>
                         </div>
+                        </>
+                        )}
 
+                        {activeTab === 'comerciais' && (
+                        <>
                         {/* Block Scheduling Control */}
                         {uniqueBlocks.length > 0 && (
                             <div className="bg-white border border-slate-200 p-6 lg:p-8 rounded-3xl shadow-2xl mb-12">
@@ -1660,7 +1701,11 @@ const AdminPanel = ({ isPairing = false }) => {
                             </div>
                             <p className="text-xs text-slate-400 mt-4">Os horários usam o fuso configurado no player (padrão: São Paulo). Faixas que cruzam a meia-noite são aceitas.</p>
                         </section>
+                        </>
+                        )}
 
+                        {activeTab === 'midias' && (
+                        <>
                         {/* Playlist Header */}
                         <div className="flex items-center justify-between mb-8 px-2">
                             <div className="flex items-center gap-4">
@@ -1681,6 +1726,8 @@ const AdminPanel = ({ isPairing = false }) => {
                             getYoutubeId={getYoutubeId}
                             currentPlayingId={isScreenOnline(selectedScreen?.lastSeen) ? currentPlayingId : null}
                         />
+                        </>
+                        )}
                     </div>
                 ) : (
                     <div className="h-full flex flex-col items-center justify-center text-center p-12">
