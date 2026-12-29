@@ -275,9 +275,10 @@ function PlayerContainer() {
       if (cancelled) return;
       const phaseChanged = latestProgress?.phase !== progress.phase;
       const downloadStarted = !latestProgress?.active?.length && Boolean(progress.active?.length);
+      const countChanged = latestProgress?.completed !== progress.completed || latestProgress?.failed !== progress.failed;
       latestProgress = progress;
       setMediaCacheStatus((current) => ({ ...current, ...progress, state: 'preparing' }));
-      if (phaseChanged || downloadStarted || Date.now() - lastRemoteProgressAt >= 30000) {
+      if (phaseChanged || downloadStarted || countChanged || Date.now() - lastRemoteProgressAt >= 30000) {
         lastRemoteProgressAt = Date.now();
         reportStatus({ ...progress, state: 'preparing', updatedAt: Date.now() });
       }

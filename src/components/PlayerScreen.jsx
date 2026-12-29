@@ -792,7 +792,7 @@ const transitionVariants = {
     }
 };
 
-const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef }) => {
+const VideoPlayer = ({ url, fitMode, isMuted, volume, isPlaying, isStopped, onEnded, onError, videoRef }) => {
     const bgVideoRef = useRef(null);
     const stallTimerRef = useRef(null);
     const hasStartedRef = useRef(false);
@@ -831,6 +831,12 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef
                 video.muted = true;
                 video.play().catch(() => {});
             });
+            setTimeout(() => {
+                if (video && video.paused && isPlaying && !isStopped && !video.ended) {
+                    video.muted = true;
+                    video.play().catch(() => {});
+                }
+            }, 150);
         }
     };
 
@@ -902,6 +908,13 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef
                     handleCanPlay();
                     hasStartedRef.current = true;
                     applyAudioWithFallback(e.currentTarget);
+                }}
+                onPause={(e) => {
+                    const video = e.currentTarget;
+                    if (isPlaying && !isStopped && !video.ended && !video.muted) {
+                        video.muted = true;
+                        video.play().catch(() => {});
+                    }
                 }}
                 style={{
                     width: '100%',
@@ -1685,6 +1698,8 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
                                                         fitMode={currentItem.fitMode}
                                                         isMuted={isMuted}
                                                         volume={volume}
+                                                        isPlaying={isPlaying}
+                                                        isStopped={isStopped}
                                                         onEnded={next}
                                                         onError={(e) => {
                                                             const itemId = currentItem.id;
