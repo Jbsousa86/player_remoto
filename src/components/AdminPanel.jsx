@@ -1544,7 +1544,7 @@ const AdminPanel = ({ isPairing = false }) => {
                                 <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0"><Megaphone className="w-5 h-5" /></div>
                                 <div>
                                     <h3 className="text-lg font-black">Programação de anúncios</h3>
-                                    <p className="text-sm text-slate-500 mt-1">Ao iniciar a faixa, o player começa por um anúncio ativo; depois, os anúncios seguem na rotação até o horário terminar.</p>
+                                    <p className="text-sm text-slate-500 mt-1">Ao iniciar a faixa, o player começa por um anúncio ativo; depois, os anúncios seguem na rotação até o horário terminar. Vídeos sempre tocam até o fim; imagens respeitam Exibição (Seg).</p>
                                 </div>
                             </div>
                             <div className="space-y-3">

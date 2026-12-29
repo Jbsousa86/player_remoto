@@ -1381,28 +1381,6 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
     }, [currentType, currentUrl, currentDuration, currentItem?.id, isPlaying, isStopped, next]);
 
     /* =========================
-       VIDEO SAFETY TIMER
-    ========================== */
-    useEffect(() => {
-        if (currentType !== 'video' || !isPlaying || isStopped) return;
-
-        // Se a duração for explicitamente 0 (Ilimitado), não ativamos o timer forçado.
-        // O evento onEnded natural da tag <video> cuidará de avançar o item.
-        if (currentDuration === 0) return;
-
-        // Se houver duração definida pelo usuário, respeitamos. 
-        // Caso a duração seja nula/indefinida, usamos 10 min de segurança.
-        const limit = currentDuration && currentDuration > 0 ? currentDuration * 1000 : 600000;
-
-        const timer = setTimeout(() => {
-            console.warn('Video timeout skip');
-            next(true);
-        }, limit);
-
-        return () => clearTimeout(timer);
-    }, [currentType, currentUrl, currentDuration, currentItem?.id, isPlaying, isStopped, next]);
-
-    /* =========================
        YOUTUBE PLAYER EVENTS
     ========================== */
     useEffect(() => {

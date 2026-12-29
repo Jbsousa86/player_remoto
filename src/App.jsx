@@ -252,7 +252,19 @@ function PlayerContainer() {
     };
 
     const alreadyActive = JSON.stringify(playlist) === JSON.stringify(activePlaylistRef.current);
-    reportStatus({ state: 'preparing', startedAt: Date.now(), assets: playlist.filter(item => ['image', 'video'].includes(item.type)).length });
+    const assets = playlist.filter(item => ['image', 'video'].includes(item.type)).length;
+    if (!alreadyActive && isOnline) {
+      // Online playback must not wait for Cache Storage. The media can stream
+      // from its source while the background cache is being prepared.
+      activePlaylistRef.current = playlist;
+      setActivePlaylist(playlist);
+    }
+    reportStatus({
+      state: 'preparing',
+      startedAt: Date.now(),
+      assets,
+      message: !alreadyActive && isOnline ? 'Reprodução ativa; preparando cache em segundo plano.' : undefined,
+    });
     const progressReporter = setInterval(() => {
       if (!cancelled && latestProgress && Date.now() - lastRemoteProgressAt >= 9000) {
         lastRemoteProgressAt = Date.now();
