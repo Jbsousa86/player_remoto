@@ -792,7 +792,7 @@ const transitionVariants = {
     }
 };
 
-const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef }) => {
+const VideoPlayer = ({ url, fitMode, isMuted, volume, audioUnlocked, onEnded, onError, videoRef }) => {
     const bgVideoRef = useRef(null);
     const stallTimerRef = useRef(null);
     const hasStartedRef = useRef(false);
@@ -824,10 +824,10 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef
     // Efeito para sincronizar volume e mudo dinamicamente
     useEffect(() => {
         if (videoRef.current) {
-            videoRef.current.muted = isMuted || !hasStartedRef.current;
+            videoRef.current.muted = isMuted || !audioUnlocked || !hasStartedRef.current;
             videoRef.current.volume = volume / 100;
         }
-    }, [isMuted, volume, videoRef]);
+    }, [isMuted, volume, audioUnlocked, videoRef]);
 
     // Cleanup completo do decodificador ao desmontar ou trocar de URL
     useEffect(() => {
@@ -889,7 +889,7 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef
                 onPlaying={(e) => {
                     handleCanPlay();
                     hasStartedRef.current = true;
-                    e.currentTarget.muted = isMuted;
+                    e.currentTarget.muted = isMuted || !audioUnlocked;
                     e.currentTarget.volume = volume / 100;
                 }}
                 style={{
@@ -1379,6 +1379,26 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
     const videoRef = useRef(null);
     const ytPlayerRef = useRef(null);
 
+    useEffect(() => {
+        if (audioUnlocked) return;
+        const unlockPlayerAudio = () => {
+            setAudioUnlocked(true);
+            if (currentType === 'video' && isPlaying && !isStopped && videoRef.current) {
+                videoRef.current.muted = isMuted;
+                videoRef.current.volume = volume / 100;
+                videoRef.current.play().catch((error) => {
+                    console.warn('Não foi possível ativar o áudio do vídeo:', error);
+                });
+            }
+        };
+        window.addEventListener('click', unlockPlayerAudio);
+        window.addEventListener('touchstart', unlockPlayerAudio);
+        return () => {
+            window.removeEventListener('click', unlockPlayerAudio);
+            window.removeEventListener('touchstart', unlockPlayerAudio);
+        };
+    }, [audioUnlocked, currentType, isPlaying, isStopped, isMuted, volume]);
+
 
     /* =========================
        YOUTUBE HELPERS
@@ -1675,6 +1695,7 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
                                                         fitMode={currentItem.fitMode}
                                                         isMuted={isMuted}
                                                         volume={volume}
+                                                        audioUnlocked={audioUnlocked}
                                                         onEnded={next}
                                                         onError={(e) => {
                                                             const itemId = currentItem.id;
@@ -1882,6 +1903,15 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
                 >
                     <span>⚠️ Toque na tela para ativar o som das senhas</span>
                 </div>
+            )}
+            {currentType === 'video' && !isMuted && !audioUnlocked && (
+                <button
+                    type="button"
+                    onClick={() => setAudioUnlocked(true)}
+                    className="absolute bottom-6 left-1/2 -translate-x-1/2 z-[120] rounded-full bg-black/80 px-5 py-3 text-sm font-bold text-white shadow-xl"
+                >
+                    Toque na tela para ativar o áudio do vídeo
+                </button>
             )}
             
             {/* Elemento de áudio no DOM para evitar bloqueios de autoplay sem interação em headless Audio() */}
