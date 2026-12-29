@@ -64,6 +64,7 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: {
               cacheName: 'player-media-v1',
+              rangeRequests: true,
               cacheableResponse: { statuses: [200] },
             },
           },
