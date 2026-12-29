@@ -870,6 +870,7 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef
 const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orientation = 'landscape', isMuted = true, volume = 100, isPlaying = true, isStopped = false, ticker = null, weatherLocation = null, onMediaChange, queueEnabled = false, queueState = null, screenTransition = 'fade-zoom' }) => {
     // 1. FILTRO DE ATIVOS: Evita que o player tente ler mídias inativadas no painel
     const [activePlaylist, setActivePlaylist] = useState([]);
+    const scheduledAdIdsRef = useRef([]);
 
     const [calledTicket, setCalledTicket] = useState(null);
     const [showQueueOverlay, setShowQueueOverlay] = useState(false);
@@ -1249,6 +1250,16 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
                 }
                 return true;
             }) || [];
+
+            const activeAdIds = playable
+                .filter(item => item.isAdvertisement)
+                .map(item => item.id || item.url);
+            const newlyScheduledAdId = activeAdIds.find(id => !scheduledAdIdsRef.current.includes(id));
+            scheduledAdIdsRef.current = activeAdIds;
+            if (newlyScheduledAdId) {
+                const adIndex = playable.findIndex(item => (item.id || item.url) === newlyScheduledAdId);
+                if (adIndex >= 0) setCurrentIndex(adIndex);
+            }
             setActivePlaylist(prev => JSON.stringify(prev) === JSON.stringify(playable) ? prev : playable);
         };
 
