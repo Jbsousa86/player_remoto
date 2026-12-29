@@ -1120,21 +1120,20 @@ const AdminPanel = ({ isPairing = false }) => {
                                         </div>
                                     </div>
 
-                                    {['preparing', 'syncing', 'waiting'].includes(cache.state) && (
-                                        <div className="mt-5">
-                                            <div className="flex justify-between text-xs font-bold text-slate-500 mb-2">
-                                                <span>{cache.state === 'waiting' ? 'A playlist atual continua em exibição' : 'Download das imagens da playlist'}</span>
-                                                <span>{progressTotal ? `${progressDone} de ${progressTotal}` : cache.state === 'waiting' ? 'Pausado' : 'Preparando'}</span>
-                                            </div>
-                                            <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full transition-all ${cache.state === 'waiting' ? 'bg-amber-500' : 'bg-orange-500'}`} style={{ width: `${progressPercent}%` }} /></div>
-                                            {cache.active?.length > 0 && <p className="text-[11px] text-slate-500 mt-2 truncate" title={cache.active.join(', ')}>Baixando: {cache.active.map(media => media.split('/').pop()).join(' · ')}</p>}
-                                            {cache.state === 'preparing' && !cache.active?.length && (
-                                                <p className="text-[11px] text-slate-400 mt-2">
-                                                    {cache.phase === 'checking' ? 'Consultando o armazenamento local...' : cache.phase === 'downloading' ? (progressTotal ? 'Preparando os downloads...' : 'Arquivos locais conferidos; finalizando...') : 'Conferindo os arquivos armazenados...'}
-                                                </p>
-                                            )}
+                                    <div className={`mt-5 min-h-[58px] flex flex-col justify-center transition-opacity duration-300 ${['preparing', 'syncing', 'waiting'].includes(cache.state) ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+                                        <div className="flex justify-between text-xs font-bold text-slate-500 mb-2">
+                                            <span>{cache.state === 'waiting' ? 'A playlist atual continua em exibição' : 'Download das imagens da playlist'}</span>
+                                            <span>{progressTotal ? `${progressDone} de ${progressTotal}` : cache.state === 'waiting' ? 'Pausado' : 'Preparando'}</span>
                                         </div>
-                                    )}
+                                        <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full transition-all duration-300 ${cache.state === 'waiting' ? 'bg-amber-500' : 'bg-orange-500'}`} style={{ width: `${progressPercent}%` }} /></div>
+                                        <p className="text-[11px] text-slate-400 mt-2 truncate" title={cache.active?.join(', ') || ''}>
+                                            {cache.active?.length > 0
+                                                ? `Baixando: ${cache.active.map(media => media.split('/').pop()).join(' · ')}`
+                                                : cache.state === 'preparing'
+                                                    ? (cache.phase === 'checking' ? 'Consultando o armazenamento local...' : cache.phase === 'downloading' ? (progressTotal ? 'Preparando os downloads...' : 'Arquivos locais conferidos; finalizando...') : 'Conferindo os arquivos armazenados...')
+                                                    : '\u00A0'}
+                                        </p>
+                                    </div>
 
                                     {cache.message && <p className="mt-4 text-sm text-red-700 bg-red-50 rounded-xl px-4 py-3">{cache.message}</p>}
                                     {selectedScreen.lastPlaybackError && (
