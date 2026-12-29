@@ -61,9 +61,10 @@ export default defineConfig({
           },
           {
             urlPattern: /\.(?:mp4|webm|ogg|ogv|mov|m4v|mkv|avi)(?:\?.*)?$/i,
-            handler: 'CacheFirst',
+            handler: 'NetworkFirst',
             options: {
               cacheName: 'player-media-v1',
+              networkTimeoutSeconds: 6,
               rangeRequests: true,
               cacheableResponse: { statuses: [200] },
             },
