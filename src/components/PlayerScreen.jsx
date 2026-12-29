@@ -1381,15 +1381,6 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
             if (adToTriggerId) {
                 const adIndex = playable.findIndex(item => (item.id || item.url) === adToTriggerId);
                 if (adIndex >= 0) {
-                    const adItem = playable[adIndex];
-                    const { startTime, endTime } = adItem.adSchedule || {};
-                    const windowKey = `${currentDay}_${startTime}_${endTime}`;
-                    const prev = adPlaysRef.current[adToTriggerId];
-                    adPlaysRef.current[adToTriggerId] = {
-                        windowKey,
-                        count: (prev && prev.windowKey === windowKey ? prev.count : 0) + 1,
-                        lastTriggeredAt: Date.now()
-                    };
                     setCurrentIndex(adIndex);
                 }
             }
@@ -1616,6 +1607,30 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
             }
         }
     }, [isMuted, volume, currentType, currentUrl, currentItem?.id]);
+
+    // Conta toda exibição de comercial (tanto por disparo agendado quanto por rotação normal)
+    useEffect(() => {
+        if (!currentItem?.isAdvertisement) return;
+        const repeatCount = Number(currentItem.adSchedule?.repeatCount) || 0;
+        if (repeatCount <= 0) return;
+        const { startTime, endTime } = currentItem.adSchedule || {};
+        if (!startTime || !endTime) return;
+        const adId = currentItem.id || currentItem.url;
+        const now = new Date();
+        let currentDay = now.getDay();
+        try {
+            const tz = window.playerTimeZone || 'America/Sao_Paulo';
+            const weekday = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).format(now);
+            currentDay = ({ Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 })[weekday] ?? currentDay;
+        } catch {}
+        const windowKey = `${currentDay}_${startTime}_${endTime}`;
+        const prev = adPlaysRef.current[adId];
+        adPlaysRef.current[adId] = {
+            windowKey,
+            count: (prev && prev.windowKey === windowKey ? prev.count : 0) + 1,
+            lastTriggeredAt: Date.now()
+        };
+    }, [currentItem?.id, currentIndex]);
 
     /* =========================
        IMAGE TIMER
