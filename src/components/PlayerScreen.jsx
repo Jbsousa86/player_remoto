@@ -950,6 +950,7 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
     const [activePlaylist, setActivePlaylist] = useState([]);
     const scheduledAdIdsRef = useRef([]);
     const adPlaysRef = useRef({});
+    const pendingAdQueueRef = useRef([]);
 
     const [calledTicket, setCalledTicket] = useState(null);
     const [showQueueOverlay, setShowQueueOverlay] = useState(false);
@@ -1380,8 +1381,9 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
 
             if (adToTriggerId) {
                 const adIndex = playable.findIndex(item => (item.id || item.url) === adToTriggerId);
-                if (adIndex >= 0) {
-                    setCurrentIndex(adIndex);
+                if (adIndex >= 0 && !pendingAdQueueRef.current.includes(adToTriggerId)) {
+                    // Enfileira para tocar assim que a mídia atual terminar, sem interromper
+                    pendingAdQueueRef.current.push(adToTriggerId);
                 }
             }
             setActivePlaylist(prev => JSON.stringify(prev) === JSON.stringify(playable) ? prev : playable);
@@ -1424,7 +1426,14 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
                 ytPlayerRef.current.playVideo();
             }
         } else {
-            setCurrentIndex((prev) => (prev + 1) % playlistRef.current.length);
+            setCurrentIndex((prev) => {
+                while (pendingAdQueueRef.current.length > 0) {
+                    const nextAdId = pendingAdQueueRef.current.shift();
+                    const adIdx = playlistRef.current.findIndex(item => (item.id || item.url) === nextAdId);
+                    if (adIdx >= 0) return adIdx;
+                }
+                return (prev + 1) % playlistRef.current.length;
+            });
         }
 
         setTimeout(() => {
