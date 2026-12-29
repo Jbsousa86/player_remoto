@@ -16,6 +16,16 @@ const withTimeout = (promise, timeoutMs, message) => new Promise((resolve, rejec
 const isCacheableMedia = (item) =>
     item && ['image', 'video'].includes(item.type) && typeof item.url === 'string' && /^https?:\/\//i.test(item.url);
 
+const cacheKeyForUrl = (rawUrl) => {
+    try {
+        const url = new URL(rawUrl);
+        url.hash = '';
+        return url.href;
+    } catch {
+        return rawUrl;
+    }
+};
+
 // Share the Workbox cache so prefetched media is available to the service worker.
 const cacheNameFor = () => CACHE_PREFIX.slice(0, -1);
 const indexKeyFor = (screenId) => `${CACHE_INDEX_PREFIX}${screenId}`;
@@ -23,7 +33,11 @@ const indexKeyFor = (screenId) => `${CACHE_INDEX_PREFIX}${screenId}`;
 const readIndex = (screenId) => {
     try {
         const parsed = JSON.parse(localStorage.getItem(indexKeyFor(screenId)) || '{}');
-        return parsed && typeof parsed === 'object' ? parsed : {};
+        if (!parsed || typeof parsed !== 'object') return {};
+        return Object.entries(parsed).reduce((normalized, [url, record]) => {
+            normalized[cacheKeyForUrl(url)] = record;
+            return normalized;
+        }, {});
     } catch {
         return {};
     }
@@ -40,10 +54,10 @@ export const mediaCache = {
         try { navigator.storage?.persist?.().catch(() => {}); } catch { /* unsupported */ }
 
         const cache = await withTimeout(caches.open(cacheNameFor(screenId)), CACHE_OPERATION_TIMEOUT_MS, 'O navegador demorou para abrir o cache de mídias');
-        const current = new Map((playlist || []).filter(isCacheableMedia).map(item => [item.url, item]));
+        const current = new Map((playlist || []).filter(isCacheableMedia).map(item => [cacheKeyForUrl(item.url), item]));
         const index = readIndex(screenId);
         const existingRequests = await withTimeout(cache.keys(), CACHE_OPERATION_TIMEOUT_MS, 'O navegador demorou para consultar o cache de mídias');
-        const existingUrls = new Set(existingRequests.map(request => request.url));
+        const existingUrls = new Set(existingRequests.map(request => cacheKeyForUrl(request.url)));
         let cachedBytes = Object.values(index).reduce((total, record) => total + (record.bytes || 0), 0);
 
         const pending = [...current.values()].filter(item => !existingUrls.has(item.url));
@@ -94,8 +108,9 @@ export const mediaCache = {
                     if (size && reservedBytes + size > byteBudget) throw new Error('Espaço local disponível insuficiente para esta mídia');
                     reservation = size;
                     reservedBytes += reservation;
-                    await cache.put(item.url, response);
-                    index[item.url] = { bytes: size, type: item.type, cachedAt: Date.now() };
+                    const cacheKey = cacheKeyForUrl(item.url);
+                    await cache.put(cacheKey, response);
+                    index[cacheKey] = { bytes: size, type: item.type, cachedAt: Date.now() };
                     cachedBytes += size;
                     completed += 1;
                 } catch (error) {
@@ -119,13 +134,14 @@ export const mediaCache = {
 
     async pruneToPlaylist(screenId, playlist) {
         if (!screenId || !('caches' in window)) return;
-        const keep = new Set((playlist || []).filter(isCacheableMedia).map(item => item.url));
+        const keep = new Set((playlist || []).filter(isCacheableMedia).map(item => cacheKeyForUrl(item.url)));
         const cache = await withTimeout(caches.open(cacheNameFor()), CACHE_OPERATION_TIMEOUT_MS, 'O navegador demorou para abrir o cache de mídias');
         const index = readIndex(screenId);
         for (const request of await withTimeout(cache.keys(), CACHE_OPERATION_TIMEOUT_MS, 'O navegador demorou para consultar o cache de mídias')) {
-            if (!keep.has(request.url)) {
+            const cacheKey = cacheKeyForUrl(request.url);
+            if (!keep.has(cacheKey)) {
                 await cache.delete(request);
-                delete index[request.url];
+                delete index[cacheKey];
             }
         }
         writeIndex(screenId, index);
