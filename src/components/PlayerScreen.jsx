@@ -795,6 +795,7 @@ const transitionVariants = {
 const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef }) => {
     const bgVideoRef = useRef(null);
     const stallTimerRef = useRef(null);
+    const hasStartedRef = useRef(false);
     const [isBuffering, setIsBuffering] = useState(true);
 
     const clearStallTimer = () => {
@@ -823,7 +824,7 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef
     // Efeito para sincronizar volume e mudo dinamicamente
     useEffect(() => {
         if (videoRef.current) {
-            videoRef.current.muted = isMuted;
+            videoRef.current.muted = isMuted || !hasStartedRef.current;
             videoRef.current.volume = volume / 100;
         }
     }, [isMuted, volume, videoRef]);
@@ -831,6 +832,7 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef
     // Cleanup completo do decodificador ao desmontar ou trocar de URL
     useEffect(() => {
         setIsBuffering(true);
+        hasStartedRef.current = false;
         return () => {
             clearStallTimer();
             console.log("🧹 Liberando decodificadores de hardware...");
@@ -886,6 +888,7 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, onEnded, onError, videoRef
                 onCanPlay={handleCanPlay}
                 onPlaying={(e) => {
                     handleCanPlay();
+                    hasStartedRef.current = true;
                     e.currentTarget.muted = isMuted;
                     e.currentTarget.volume = volume / 100;
                 }}
@@ -1509,8 +1512,6 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
 
     useEffect(() => {
         if (currentType === 'video' && videoRef.current) {
-            if (isMuted) videoRef.current.muted = true;
-            else if (!videoRef.current.paused) videoRef.current.muted = false;
             videoRef.current.volume = volume / 100;
         } else if (currentType === 'youtube' && ytPlayerRef.current && typeof ytPlayerRef.current.setVolume === 'function') {
             ytPlayerRef.current.setVolume(volume);
