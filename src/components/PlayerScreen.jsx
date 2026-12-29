@@ -796,6 +796,7 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, isPlaying, isStopped, onEn
     const bgVideoRef = useRef(null);
     const stallTimerRef = useRef(null);
     const hasStartedRef = useRef(false);
+    const unmuteFailedRef = useRef(false);
     const [isBuffering, setIsBuffering] = useState(true);
 
     const clearStallTimer = () => {
@@ -824,15 +825,26 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, isPlaying, isStopped, onEn
     const applyAudioWithFallback = (video) => {
         if (!video) return;
         video.volume = volume / 100;
-        video.muted = isMuted;
-        if (!isMuted && !video.paused) {
-            // Se o navegador pausar o vídeo ao desmutar sem gesto do usuário, volta para mudo e continua tocando
+        if (isMuted) {
+            unmuteFailedRef.current = false;
+            video.muted = true;
+            return;
+        }
+        if (unmuteFailedRef.current) {
+            video.muted = true;
+            return;
+        }
+        video.muted = false;
+        if (!video.paused) {
+            // Se o navegador pausar o vídeo ao desmutar sem gesto do usuário, volta para mudo e não tenta de novo neste vídeo
             Promise.resolve(video.play()).catch(() => {
+                unmuteFailedRef.current = true;
                 video.muted = true;
                 video.play().catch(() => {});
             });
             setTimeout(() => {
                 if (video && video.paused && isPlaying && !isStopped && !video.ended) {
+                    unmuteFailedRef.current = true;
                     video.muted = true;
                     video.play().catch(() => {});
                 }
@@ -851,6 +863,7 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, isPlaying, isStopped, onEn
     useEffect(() => {
         setIsBuffering(true);
         hasStartedRef.current = false;
+        unmuteFailedRef.current = false;
         return () => {
             clearStallTimer();
             console.log("🧹 Liberando decodificadores de hardware...");
@@ -912,6 +925,7 @@ const VideoPlayer = ({ url, fitMode, isMuted, volume, isPlaying, isStopped, onEn
                 onPause={(e) => {
                     const video = e.currentTarget;
                     if (isPlaying && !isStopped && !video.ended && !video.muted) {
+                        unmuteFailedRef.current = true;
                         video.muted = true;
                         video.play().catch(() => {});
                     }
