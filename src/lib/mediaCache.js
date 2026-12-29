@@ -3,6 +3,15 @@ const CACHE_INDEX_PREFIX = 'player-media-index-v1:';
 const MAX_CACHE_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_PARALLEL_DOWNLOADS = 2;
 const MEDIA_DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
+const CACHE_OPERATION_TIMEOUT_MS = 15000;
+
+const withTimeout = (promise, timeoutMs, message) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+    Promise.resolve(promise).then(
+        value => { clearTimeout(timer); resolve(value); },
+        error => { clearTimeout(timer); reject(error); }
+    );
+});
 
 const isCacheableMedia = (item) =>
     item && ['image', 'video'].includes(item.type) && typeof item.url === 'string' && /^https?:\/\//i.test(item.url);
@@ -26,19 +35,18 @@ export const mediaCache = {
     async syncPlaylist(screenId, playlist, onProgress = () => {}) {
         if (!screenId || !('caches' in window)) return { supported: false, cached: 0, failed: 0 };
 
-        try {
-            await navigator.storage?.persist?.();
-        } catch {
-            // Persistence is best effort; the player still works with browser-managed storage.
-        }
+        onProgress({ phase: 'checking', completed: 0, failed: 0, total: 0, active: [], errors: [] });
+        // Persistence is best effort. Do not block playlist preparation on a browser prompt/API.
+        try { navigator.storage?.persist?.().catch(() => {}); } catch { /* unsupported */ }
 
-        const cache = await caches.open(cacheNameFor(screenId));
+        const cache = await withTimeout(caches.open(cacheNameFor(screenId)), CACHE_OPERATION_TIMEOUT_MS, 'O navegador demorou para abrir o cache de mídias');
         const current = new Map((playlist || []).filter(isCacheableMedia).map(item => [item.url, item]));
         const index = readIndex(screenId);
-        const existingRequests = await cache.keys();
+        const existingRequests = await withTimeout(cache.keys(), CACHE_OPERATION_TIMEOUT_MS, 'O navegador demorou para consultar o cache de mídias');
         const existingUrls = new Set(existingRequests.map(request => request.url));
 
         const pending = [...current.values()].filter(item => !existingUrls.has(item.url));
+        onProgress({ phase: 'downloading', completed: 0, failed: 0, total: pending.length, assets: current.size, active: [], errors: [] });
         let cursor = 0;
         let completed = 0;
         let failed = 0;
@@ -48,7 +56,7 @@ export const mediaCache = {
         let reservedBytes = cachedBytes;
         let byteBudget = MAX_CACHE_BYTES;
         try {
-            const estimate = await navigator.storage?.estimate?.();
+            const estimate = await withTimeout(navigator.storage?.estimate?.() || Promise.resolve(null), 3000, 'Estimativa de espaço indisponível');
             if (estimate?.quota && Number.isFinite(estimate.usage)) {
                 byteBudget = Math.min(byteBudget, cachedBytes + Math.max(0, (estimate.quota - estimate.usage) * 0.7));
             }
