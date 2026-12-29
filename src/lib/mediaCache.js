@@ -102,17 +102,35 @@ export const mediaCache = {
                 activeDownloads.set(item.url, media);
                 onProgress({ phase: 'downloading', completed, failed, total: pending.length, cachedCount: existingUrls.size + completed, cachedBytes, active: [...activeDownloads.values()], errors: errors.slice(-10) });
                 try {
-                    const response = await fetch(item.url, { mode: 'cors', credentials: 'omit', ...(controller ? { signal: controller.signal } : {}) });
-                    if (!response.ok || response.type === 'opaque') throw new Error(`HTTP ${response.status || 'opaque'}`);
-                    const size = Number(response.headers.get('content-length')) || 0;
-                    if (size && reservedBytes + size > byteBudget) throw new Error('Espaço local disponível insuficiente para esta mídia');
-                    reservation = size;
-                    reservedBytes += reservation;
-                    const cacheKey = cacheKeyForUrl(item.url);
-                    await cache.put(cacheKey, response);
-                    index[cacheKey] = { bytes: size, type: item.type, cachedAt: Date.now() };
-                    cachedBytes += size;
-                    completed += 1;
+                    let stored = false;
+                    let lastError;
+                    let mediaSize = 0;
+                    for (let attempt = 1; attempt <= 3 && !stored; attempt += 1) {
+                        try {
+                            const response = await fetch(item.url, { mode: 'cors', credentials: 'omit', ...(controller ? { signal: controller.signal } : {}) });
+                            if (!response.ok || response.type === 'opaque') throw new Error(`HTTP ${response.status || 'opaque'}`);
+                            mediaSize = Number(response.headers.get('content-length')) || mediaSize;
+                            if (mediaSize && !reservation) {
+                                if (reservedBytes + mediaSize > byteBudget) throw new Error('Espaço local disponível insuficiente para esta mídia');
+                                reservation = mediaSize;
+                                reservedBytes += reservation;
+                            }
+                            const cacheKey = cacheKeyForUrl(item.url);
+                            await cache.put(cacheKey, response);
+                            index[cacheKey] = { bytes: mediaSize, type: item.type, cachedAt: Date.now() };
+                            cachedBytes += mediaSize;
+                            completed += 1;
+                            stored = true;
+                        } catch (error) {
+                            lastError = error;
+                            if (attempt < 3 && !timedOut && !String(error?.message || error).includes('Espaço local disponível insuficiente')) {
+                                await new Promise(resolve => setTimeout(resolve, attempt * 1000));
+                            } else {
+                                throw error;
+                            }
+                        }
+                    }
+                    if (!stored) throw lastError || new Error('Não foi possível armazenar a mídia');
                 } catch (error) {
                     reservedBytes -= reservation;
                     failed += 1;
