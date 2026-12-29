@@ -1609,12 +1609,27 @@ const AdminPanel = ({ isPairing = false }) => {
                                                 </div>
                                                 {item.isAdvertisement && (
                                                     <>
-                                                        <div className="flex items-center gap-3">
+                                                        <div className="flex flex-wrap items-center gap-3">
                                                             <label className="text-[10px] font-black uppercase text-slate-500">Das
                                                                 <input type="time" value={schedule.startTime || ''} onChange={(event) => updateAdvertisement(item, { adSchedule: { startTime: event.target.value } }).catch(() => alert('Erro ao salvar o horário.'))} className="block mt-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-zinc-900" />
                                                             </label>
                                                             <label className="text-[10px] font-black uppercase text-slate-500">Até
                                                                 <input type="time" value={schedule.endTime || ''} onChange={(event) => updateAdvertisement(item, { adSchedule: { endTime: event.target.value } }).catch(() => alert('Erro ao salvar o horário.'))} className="block mt-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-zinc-900" />
+                                                            </label>
+                                                            <label className="text-[10px] font-black uppercase text-slate-500" title="Quantidade de vezes que este comercial deve rodar dentro do horário configurado (deixe vazio para rodar na rotação normal)">Repetições
+                                                                <input
+                                                                    type="number"
+                                                                    min="1"
+                                                                    max="120"
+                                                                    placeholder="Auto"
+                                                                    value={schedule.repeatCount || ''}
+                                                                    onChange={(event) => {
+                                                                        const raw = event.target.value;
+                                                                        const parsed = raw ? Math.max(1, parseInt(raw, 10) || 1) : '';
+                                                                        updateAdvertisement(item, { adSchedule: { repeatCount: parsed } }).catch(() => alert('Erro ao salvar as repetições.'));
+                                                                    }}
+                                                                    className="block mt-1 w-20 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-zinc-900"
+                                                                />
                                                             </label>
                                                         </div>
                                                         <div className="flex flex-wrap gap-1.5 md:ml-auto">

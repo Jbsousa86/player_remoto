@@ -949,6 +949,7 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
     // 1. FILTRO DE ATIVOS: Evita que o player tente ler mídias inativadas no painel
     const [activePlaylist, setActivePlaylist] = useState([]);
     const scheduledAdIdsRef = useRef([]);
+    const adPlaysRef = useRef({});
 
     const [calledTicket, setCalledTicket] = useState(null);
     const [showQueueOverlay, setShowQueueOverlay] = useState(false);
@@ -1334,9 +1335,53 @@ const PlayerScreen = ({ playlist, standbyOptions = {}, blockSchedules = {}, orie
                 .map(item => item.id || item.url);
             const newlyScheduledAdId = activeAdIds.find(id => !scheduledAdIdsRef.current.includes(id));
             scheduledAdIdsRef.current = activeAdIds;
-            if (newlyScheduledAdId) {
-                const adIndex = playable.findIndex(item => (item.id || item.url) === newlyScheduledAdId);
-                if (adIndex >= 0) setCurrentIndex(adIndex);
+
+            let adToTriggerId = newlyScheduledAdId;
+            if (!adToTriggerId) {
+                const nowMs = Date.now();
+                const currentPlayingId = playlistRef.current?.[currentIndexRef.current]?.id || playlistRef.current?.[currentIndexRef.current]?.url;
+                for (const ad of playable) {
+                    if (!ad.isAdvertisement) continue;
+                    const repeatCount = Number(ad.adSchedule?.repeatCount) || 0;
+                    if (repeatCount <= 0) continue;
+                    const { startTime, endTime } = ad.adSchedule || {};
+                    if (!startTime || !endTime) continue;
+
+                    const [sh, sm] = startTime.split(':').map(Number);
+                    const [eh, em] = endTime.split(':').map(Number);
+                    let windowMinutes = (eh * 60 + em) - (sh * 60 + sm);
+                    if (windowMinutes <= 0) windowMinutes += 24 * 60;
+
+                    const adId = ad.id || ad.url;
+                    const windowKey = `${currentDay}_${startTime}_${endTime}`;
+                    const state = adPlaysRef.current[adId];
+                    if (!state || state.windowKey !== windowKey) {
+                        adPlaysRef.current[adId] = { windowKey, count: 0, lastTriggeredAt: nowMs };
+                        adToTriggerId = adId;
+                        break;
+                    }
+                    const intervalMs = (windowMinutes * 60 * 1000) / repeatCount;
+                    if (state.count < repeatCount && adId !== currentPlayingId && (nowMs - state.lastTriggeredAt >= intervalMs)) {
+                        adToTriggerId = adId;
+                        break;
+                    }
+                }
+            }
+
+            if (adToTriggerId) {
+                const adIndex = playable.findIndex(item => (item.id || item.url) === adToTriggerId);
+                if (adIndex >= 0) {
+                    const adItem = playable[adIndex];
+                    const { startTime, endTime } = adItem.adSchedule || {};
+                    const windowKey = `${currentDay}_${startTime}_${endTime}`;
+                    const prev = adPlaysRef.current[adToTriggerId];
+                    adPlaysRef.current[adToTriggerId] = {
+                        windowKey,
+                        count: (prev && prev.windowKey === windowKey ? prev.count : 0) + 1,
+                        lastTriggeredAt: Date.now()
+                    };
+                    setCurrentIndex(adIndex);
+                }
             }
             setActivePlaylist(prev => JSON.stringify(prev) === JSON.stringify(playable) ? prev : playable);
         };
